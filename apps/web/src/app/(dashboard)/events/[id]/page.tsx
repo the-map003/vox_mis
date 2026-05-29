@@ -1,0 +1,349 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft, CalendarDays, MapPin, Clock, Users,
+  CheckCircle2, XCircle, Pencil, Save, FileSpreadsheet,
+} from 'lucide-react';
+import {
+  getEvent,
+  getEventAttendance,
+  saveEventAttendance,
+  updateEvent,
+} from '@/services/events.service';
+import { EventFormModal, eventToFormValues } from '@/components/events/EventFormModal';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { TableSkeleton, Skeleton } from '@/components/shared/LoadingSkeleton';
+import { formatDateTime } from '@/lib/formatters';
+import { exportEventToExcel } from '@/lib/exportEventReport';
+import { getApiErrorMessage } from '@/lib/apiErrors';
+import { ATTENDANCE_MANAGE_ROLES, EVENT_DELETE_ROLES } from '@/lib/constants';
+import { hasAppRole } from '@/lib/roles';
+import { useAuthStore } from '@/store/authStore';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+
+export default function EventDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const role = useAuthStore((s) => s.user?.role);
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const canLeadEvent = hydrated && hasAppRole(role, EVENT_DELETE_ROLES);
+  const canManageAttendance = hydrated && hasAppRole(role, ATTENDANCE_MANAGE_ROLES);
+  const canViewAttendanceSheet = canManageAttendance || canLeadEvent;
+
+  const [editingAttendance, setEditingAttendance] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [attendanceState, setAttendanceState] = useState<Record<string, boolean>>({});
+
+  const { data: eventRes, isLoading: eventLoading } = useQuery({
+    queryKey: ['event', id],
+    queryFn: () => getEvent(id),
+    enabled: !!id,
+  });
+
+  const { data: attendanceRes, isLoading: attendanceLoading } = useQuery({
+    queryKey: ['event-attendance', id],
+    queryFn: () => getEventAttendance(id),
+    enabled: !!id && canViewAttendanceSheet,
+  });
+
+  const saveMut = useMutation({
+    mutationFn: (records: { memberId: string; present: boolean }[]) =>
+      saveEventAttendance(id, records),
+    onSuccess: () => {
+      toast.success('Attendance saved');
+      setEditingAttendance(false);
+      queryClient.invalidateQueries({ queryKey: ['event', id] });
+      queryClient.invalidateQueries({ queryKey: ['event-attendance', id] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to save attendance')),
+  });
+
+  const updateMut = useMutation({
+    mutationFn: (body: Record<string, unknown>) => updateEvent(id, body),
+    onSuccess: () => {
+      toast.success('Event updated');
+      setEditingEvent(false);
+      queryClient.invalidateQueries({ queryKey: ['event', id] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['events-calendar'] });
+      router.replace(`/events/${id}`);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update event')),
+  });
+
+  const event = eventRes?.data;
+  const sheet = attendanceRes?.data?.sheet ?? [];
+
+  useEffect(() => {
+    if (searchParams.get('edit') === '1' && canLeadEvent && event) {
+      setEditingEvent(true);
+    }
+  }, [searchParams, canLeadEvent, event]);
+
+  function startEditingAttendance() {
+    const initial: Record<string, boolean> = {};
+    for (const m of sheet) {
+      initial[m.id] = m.present ?? false;
+    }
+    setAttendanceState(initial);
+    setEditingAttendance(true);
+  }
+
+  function toggleMember(memberId: string) {
+    setAttendanceState((prev) => ({ ...prev, [memberId]: !prev[memberId] }));
+  }
+
+  function handleSaveAttendance() {
+    const records = Object.entries(attendanceState).map(([memberId, present]) => ({
+      memberId,
+      present,
+    }));
+    saveMut.mutate(records);
+  }
+
+  async function handleExport() {
+    if (!event) return;
+    setExporting(true);
+    try {
+      let exportSheet = sheet;
+      if (!canViewAttendanceSheet || sheet.length === 0) {
+        const res = await getEventAttendance(id);
+        exportSheet = res.data?.sheet ?? [];
+      }
+      exportEventToExcel(event, exportSheet);
+      toast.success('Event report downloaded');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to export event report'));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const sortedSheet = [...sheet].sort((a, b) => {
+    const vpOrder = ['SOPRANO', 'MEZZO_SOPRANO', 'ALTO', 'TENOR', 'BARITONE', 'BASS'];
+    const aIdx = vpOrder.indexOf(a.voicePart ?? '');
+    const bIdx = vpOrder.indexOf(b.voicePart ?? '');
+    if (aIdx !== bIdx) return (aIdx === -1 ? 99 : aIdx) - (bIdx === -1 ? 99 : bIdx);
+    return `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`);
+  });
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <button
+        type="button"
+        onClick={() => router.push('/events')}
+        className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 transition-colors"
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to Events
+      </button>
+
+      {eventLoading ? (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-3">
+          <Skeleton className="h-8 w-60" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-80" />
+        </div>
+      ) : event ? (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="font-display text-2xl font-semibold">{event.title}</h1>
+                <StatusBadge status={event.type} />
+              </div>
+              <div className="flex flex-wrap gap-4 text-sm text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <CalendarDays className="h-4 w-4" />
+                  {formatDateTime(event.eventDate)}
+                  {event.endDate && ` – ${formatDateTime(event.endDate)}`}
+                </span>
+                {event.location && (
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="h-4 w-4" />
+                    {event.location}
+                  </span>
+                )}
+              </div>
+              {event.description && (
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">{event.description}</p>
+              )}
+            </div>
+            {canLeadEvent && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditingEvent(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                >
+                  <Pencil className="h-4 w-4" /> Edit Event
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  disabled={exporting}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  {exporting ? 'Exporting…' : 'Export Excel'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-[var(--border)]">
+            <SummaryCard icon={<Users className="h-5 w-5 text-blue-500" />} label="Total Invited" value={event.attendanceSummary.total} />
+            <SummaryCard icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />} label="Present" value={event.attendanceSummary.present} />
+            <SummaryCard icon={<XCircle className="h-5 w-5 text-red-500" />} label="Absent" value={event.attendanceSummary.absent} />
+            <SummaryCard
+              icon={<Clock className="h-5 w-5 text-amber-500" />}
+              label="Attendance Rate"
+              value={`${event.attendanceSummary.rate}%`}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center text-slate-500">
+          Event not found.
+        </div>
+      )}
+
+      {canViewAttendanceSheet ? (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+            <h2 className="font-semibold">Attendance Sheet</h2>
+            {canManageAttendance && (
+              !editingAttendance ? (
+                <button
+                  type="button"
+                  onClick={startEditingAttendance}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Edit Attendance
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingAttendance(false)}
+                    className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAttendance}
+                    disabled={saveMut.isPending}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-400)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-300)] disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {saveMut.isPending ? 'Saving…' : 'Save Attendance'}
+                  </button>
+                </div>
+              )
+            )}
+          </div>
+
+          {attendanceLoading ? (
+            <div className="p-4">
+              <TableSkeleton rows={8} cols={4} />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-slate-50/50 dark:bg-white/[.02]">
+                    <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">Member</th>
+                    <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider hidden sm:table-cell">Voice Part</th>
+                    <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedSheet.map((m) => {
+                    const isPresent = editingAttendance ? attendanceState[m.id] ?? false : m.present;
+                    return (
+                      <tr key={m.id} className="border-b border-[var(--border)] last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[.02] transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="font-medium">{m.firstName} {m.lastName}</div>
+                          <div className="text-xs text-slate-400 font-mono">{m.memberNumber}</div>
+                        </td>
+                        <td className="py-3 px-4 hidden sm:table-cell">
+                          {m.voicePart ? (
+                            <StatusBadge status={m.voicePart} />
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          {editingAttendance && canManageAttendance ? (
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={attendanceState[m.id] ?? false}
+                                onChange={() => toggleMember(m.id)}
+                                className="h-4 w-4 rounded border-slate-300 text-[var(--accent-400)] focus:ring-[var(--accent-400)]"
+                              />
+                              <span className="text-xs">{attendanceState[m.id] ? 'Present' : 'Absent'}</span>
+                            </label>
+                          ) : (
+                            <AttendanceDot present={isPresent} />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-slate-500">
+          Attendance summary is shown above. Contact a secretary or trainer for the full attendance sheet.
+        </div>
+      )}
+
+      {event && (
+        <EventFormModal
+          mode="edit"
+          open={editingEvent}
+          initial={eventToFormValues(event)}
+          submitting={updateMut.isPending}
+          onClose={() => {
+            setEditingEvent(false);
+            if (searchParams.get('edit') === '1') router.replace(`/events/${id}`);
+          }}
+          onSubmit={(body) => updateMut.mutate(body)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SummaryCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="rounded-lg bg-slate-50 p-2 dark:bg-white/5">{icon}</div>
+      <div>
+        <div className="text-xs text-slate-500">{label}</div>
+        <div className="text-lg font-semibold">{value}</div>
+      </div>
+    </div>
+  );
+}
+
+function AttendanceDot({ present }: { present: boolean | null }) {
+  if (present === null) return <span className="text-xs text-slate-400">—</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs">
+      <span className={cn('h-2.5 w-2.5 rounded-full', present ? 'bg-emerald-500' : 'bg-red-500')} />
+      {present ? 'Present' : 'Absent'}
+    </span>
+  );
+}

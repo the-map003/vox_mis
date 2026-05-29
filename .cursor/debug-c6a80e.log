@@ -1,0 +1,2 @@
+{"sessionId":"c6a80e","hypothesisId":"H2","location":"authStore.ts:onRehydrateStorage","message":"onRehydrateStorage fired","data":{"hasState":false,"hasAccessToken":false,"error":"ReferenceError: Cannot access 'useAuthStore' before initialization"},"timestamp":1779980473838}
+{"sessionId":"c6a80e","hypothesisId":"H2","location":"authStore.ts:onRehydrateStorage","message":"onRehydrateStorage fired","data":{"hasState":true,"hasAccessToken":true,"error":null},"timestamp":1779980473837}

@@ -1,0 +1,28 @@
+{
+  "name": "vox-amoris-mis",
+  "private": true,
+  "packageManager": "pnpm@11.4.0",
+  "scripts": {
+    "dev": "pnpm --parallel dev",
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --parallel build",
+    "lint": "pnpm --parallel lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,cjs,mjs,json,css,md,yml,yaml}\"",
+    "test": "pnpm --filter api test",
+    "test:coverage": "pnpm --filter api test:coverage",
+    "db:generate": "pnpm --filter api exec prisma generate",
+    "db:migrate": "pnpm --filter api exec prisma migrate dev",
+    "db:migrate:prod": "pnpm --filter api exec prisma migrate deploy",
+    "db:seed": "pnpm --filter api exec prisma db seed",
+    "db:reset": "pnpm --filter api exec prisma migrate reset",
+    "db:studio": "pnpm --filter api exec prisma studio",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}
+

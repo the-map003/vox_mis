@@ -1,0 +1,410 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ──────────────────────────────────────────────────────────────────
+
+enum SystemRole {
+  SUPER_ADMIN
+  CHOIR_PRESIDENT
+  TREASURER
+  SECRETARY
+  CHOIR_TRAINER
+  DEPARTMENT_LEADER
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ALUMNI
+}
+
+enum VoicePart {
+  SOPRANO
+  MEZZO_SOPRANO
+  ALTO
+  TENOR
+  BARITONE
+  BASS
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ContributionStatus {
+  PAID
+  PENDING
+  OVERDUE
+  WAIVED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum BudgetStatus {
+  DRAFT
+  APPROVED
+  ACTIVE
+  CLOSED
+}
+
+enum AttendanceType {
+  MASS
+  REHEARSAL
+  MEETING
+  EVENT
+}
+
+enum NotificationType {
+  CONTRIBUTION_REMINDER
+  ANNOUNCEMENT
+  EVENT_REMINDER
+  PAYMENT_RECEIVED
+  BIRTHDAY
+  SYSTEM
+}
+
+enum DocumentCategory {
+  FINANCIAL
+  MUSICAL
+  ADMINISTRATIVE
+  EVENT
+  MEMBER
+  OTHER
+}
+
+// ─── MODELS ─────────────────────────────────────────────────────────────────
+
+model User {
+  id                  String     @id @default(cuid())
+  email               String     @unique
+  passwordHash        String
+  role                SystemRole @default(MEMBER)
+  isEmailVerified     Boolean    @default(false)
+  emailVerifyToken    String?
+  isActive            Boolean    @default(true)
+  lastLoginAt         DateTime?
+  refreshToken        String?
+  passwordResetToken  String?
+  passwordResetExpiry DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  member             Member?
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  documentsUploaded  Document[]
+
+  @@index([email])
+}
+
+model Member {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  memberNumber String @unique
+  firstName    String
+  lastName     String
+  middleName   String?
+  gender       Gender?
+  dateOfBirth  DateTime?
+  phone        String?
+  whatsappNumber   String?
+  alternatePhone   String?
+  email            String?
+  address          String?
+  city             String?
+  country          String       @default("Rwanda")
+  occupation       String?
+  skills           String[]
+
+  photoUrl      String?
+  photoPublicId String?
+  qrCodeUrl     String?
+
+  voicePart    VoicePart?
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  joinDate     DateTime    @default(now())
+  status       MemberStatus @default(ACTIVE)
+
+  isBaptized  Boolean @default(false)
+  isConfirmed Boolean @default(false)
+
+  emergencyContactName  String?
+  emergencyContactPhone String?
+
+  notes         String?
+
+  contributions Contribution[]
+  attendances   Attendance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([voicePart])
+  @@index([departmentId])
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  leaderId    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members Member[]
+}
+
+model ContributionType {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  description   String?
+  defaultAmount Decimal  @db.Decimal(12, 2)
+  isRecurring   Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  contributions Contribution[]
+}
+
+model Contribution {
+  id                 String @id @default(cuid())
+  memberId           String
+  member             Member @relation(fields: [memberId], references: [id])
+  contributionTypeId String
+  contributionType   ContributionType @relation(fields: [contributionTypeId], references: [id])
+
+  amount        Decimal @db.Decimal(12, 2)
+  dueDate       DateTime
+  paidDate      DateTime?
+  status        ContributionStatus @default(PENDING)
+  paymentMethod String?
+  receiptNumber String? @unique
+  notes         String?
+  periodMonth   Int?
+  periodYear    Int?
+  recordedById  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([memberId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([periodYear, periodMonth])
+}
+
+model IncomeCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  transactions Transaction[]
+}
+
+model ExpenseCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  transactions Transaction[]
+  budgetLines  BudgetLine[]
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  type        TransactionType
+  amount      Decimal         @db.Decimal(12, 2)
+  description String
+  date        DateTime
+  reference   String?         @unique
+  attachmentUrl      String?
+  attachmentPublicId String?
+
+  incomeCategoryId  String?
+  incomeCategory    IncomeCategory? @relation(fields: [incomeCategoryId], references: [id])
+  expenseCategoryId String?
+  expenseCategory   ExpenseCategory? @relation(fields: [expenseCategoryId], references: [id])
+  budgetLineId      String?
+  budgetLine        BudgetLine? @relation(fields: [budgetLineId], references: [id])
+
+  recordedById String
+  approvedById String?
+  isApproved   Boolean @default(false)
+  approvedAt   DateTime?
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@index([date])
+  @@index([isApproved])
+}
+
+model Budget {
+  id          String       @id @default(cuid())
+  name        String
+  fiscalYear  Int
+  startDate   DateTime
+  endDate     DateTime
+  status      BudgetStatus @default(DRAFT)
+  totalAmount Decimal      @db.Decimal(14, 2)
+  notes       String?
+  createdById String
+  approvedById String?
+  approvedAt  DateTime?
+
+  lines BudgetLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fiscalYear])
+  @@index([status])
+}
+
+model BudgetLine {
+  id                String          @id @default(cuid())
+  budgetId          String
+  budget            Budget          @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  expenseCategoryId String
+  expenseCategory   ExpenseCategory @relation(fields: [expenseCategoryId], references: [id])
+  description       String?
+  allocatedAmount   Decimal         @db.Decimal(12, 2)
+  spentAmount       Decimal         @db.Decimal(12, 2) @default(0)
+  transactions      Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Event {
+  id               String         @id @default(cuid())
+  title            String
+  description      String?
+  type             AttendanceType @default(REHEARSAL)
+  eventDate        DateTime
+  endDate          DateTime?
+  location         String?
+  isRecurring      Boolean        @default(false)
+  recurringPattern String?
+  posterUrl        String?
+  posterPublicId   String?
+  createdById      String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  attendances Attendance[]
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id])
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  present   Boolean  @default(false)
+  checkedAt DateTime?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@unique([memberId, eventId])
+  @@index([eventId])
+}
+
+model Document {
+  id             String           @id @default(cuid())
+  title          String
+  description    String?
+  category       DocumentCategory @default(OTHER)
+  fileUrl        String
+  filePublicId   String?
+  fileName       String
+  fileSize       Int
+  mimeType       String
+  uploadedById   String
+  uploadedBy     User             @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  isPublic       Boolean          @default(false)
+  /** Empty = visible to all authenticated users. Otherwise only listed roles (+ uploader, admin, president). */
+  visibleToRoles String[]         @default([])
+  tags           String[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([category])
+  @@index([uploadedById])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead])
+}
+
+model OrganizationSettings {
+  id             String   @id @default(cuid())
+  choirName      String   @default("Vox Amoris")
+  tagline        String?
+  logoUrl        String?
+  logoPublicId   String?
+  address        String?
+  phone          String?
+  email          String?
+  website        String?
+  currency       String   @default("RWF")
+  currencySymbol String   @default("RWF")
+  dateFormat     String   @default("DD/MM/YYYY")
+  fiscalYearStart Int     @default(1)
+  timezone       String   @default("Africa/Kigali")
+  updatedAt      DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  oldValues Json?
+  newValues Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
