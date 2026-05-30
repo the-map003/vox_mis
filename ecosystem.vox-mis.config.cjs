@@ -9,6 +9,7 @@ module.exports = {
         NODE_ENV: 'production',
         PORT: 1005,
       },
+      env_file: '/var/www/projects/apps/vox_mis/.env',
       error_file: '/var/log/vox-mis-api-error.log',
       out_file: '/var/log/vox-mis-api-out.log',
       time: true,
