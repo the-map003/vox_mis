@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Vox Amoris MIS Status</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .online { background: #d4edda; color: #155724; }
+        .offline { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>Vox Amoris MIS - Service Status</h1>
+    <div id="api-status" class="status">Checking API...</div>
+    <div id="web-status" class="status">Checking Web...</div>
+    
+    <script>
+        fetch('https://api-mis-voxamoris.wjpgrouptechnology.com/health')
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('api-status').innerHTML = '✅ API: Online - ' + JSON.stringify(data);
+                document.getElementById('api-status').className = 'status online';
+            })
+            .catch(err => {
+                document.getElementById('api-status').innerHTML = '❌ API: Offline - ' + err.message;
+                document.getElementById('api-status').className = 'status offline';
+            });
+            
+        fetch('https://mis-voxamoris.wjpgrouptechnology.com')
+            .then(res => res.text())
+            .then(() => {
+                document.getElementById('web-status').innerHTML = '✅ Web: Online';
+                document.getElementById('web-status').className = 'status online';
+            })
+            .catch(err => {
+                document.getElementById('web-status').innerHTML = '❌ Web: Offline - ' + err.message;
+                document.getElementById('web-status').className = 'status offline';
+            });
+    </script>
+</body>
+</html>

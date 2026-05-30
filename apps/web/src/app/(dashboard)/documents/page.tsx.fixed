@@ -1,0 +1,18 @@
+// Add this right after the imports
+const ROLE_LABELS: { [key: string]: string } = {
+  SUPER_ADMIN: 'Super Admin',
+  CHOIR_PRESIDENT: 'Choir President', 
+  TREASURER: 'Treasurer',
+  SECRETARY: 'Secretary',
+  CHOIR_TRAINER: 'Choir Trainer',
+  DEPARTMENT_LEADER: 'Department Leader',
+  MEMBER: 'Member'
+};
+
+function visibilityShort(roles: string[]): string {
+  if (!roles?.length) return 'Everyone';
+  if (roles.length === 1) {
+    return ROLE_LABELS[roles[0]] || roles[0];
+  }
+  return `${roles.length} roles`;
+}

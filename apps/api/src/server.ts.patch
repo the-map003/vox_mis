@@ -1,0 +1,3 @@
+// Find where the server listens and ensure it uses process.env.PORT
+// Add this line near the top after imports:
+// const PORT = process.env.PORT || 5005;
