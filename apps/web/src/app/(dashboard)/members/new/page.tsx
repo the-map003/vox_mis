@@ -186,9 +186,9 @@ export default function NewMemberPage() {
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-400 rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3">
           <span className="font-medium text-slate-700 dark:text-slate-200">
-            Step {step + 1} — {formSteps[step].title}:{' '}
+            Step {step + 1} — {formSteps[step]?.title ?? 'Details'}:{' '}
           </span>
-          {formSteps[step].description}
+          {formSteps[step]?.description}
         </p>
       </div>
 

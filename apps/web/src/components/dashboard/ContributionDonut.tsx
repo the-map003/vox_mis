@@ -44,7 +44,7 @@ export function ContributionDonut({ paid, pending, overdue }: Props) {
         name: s.name,
         value: [paid, pending, overdue][i],
         color: s.color,
-      })).filter((d) => d.value > 0),
+      })).filter((d) => (d.value ?? 0) > 0),
     [paid, pending, overdue],
   );
 

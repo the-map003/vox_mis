@@ -146,7 +146,7 @@ export default function ReportsPage() {
 
   const needsDates = activeReport !== 'members';
   const params = { startDate, endDate };
-  const dateRangeValid = !needsDates || (startDate && endDate && startDate <= endDate);
+  const dateRangeValid = !needsDates || !!(startDate && endDate && startDate <= endDate);
 
   const queryEnabled = generate && activeReport !== null;
 

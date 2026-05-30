@@ -3,6 +3,7 @@
 Management Information System for the Vox Amoris Catholic Choir.
 
 ## Prerequisites
+
 - Node.js ≥ 20
 - pnpm ≥ 9
 - PostgreSQL ≥ 15 (or Docker)
@@ -35,11 +36,13 @@ pnpm dev
 ```
 
 ## URLs
+
 - Frontend: `http://localhost:3000`
 - Backend API: `http://localhost:5000`
 - API Docs: `http://localhost:5000/api-docs`
 
 ## Default Login Credentials
+
 - SUPER_ADMIN: `admin@voxamoris.rw` / `Admin@123!`
 - CHOIR_PRESIDENT: `president@voxamoris.rw` / `President@123!`
 - TREASURER: `treasurer@voxamoris.rw` / `Treasurer@123!`

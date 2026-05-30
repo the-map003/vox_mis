@@ -49,7 +49,8 @@ export function regroupEventsByLocalDate<T extends { eventDate: string }>(
     }
   }
   for (const key of Object.keys(out)) {
-    out[key].sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+    const list = out[key];
+    if (list) list.sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
   }
   return out;
 }

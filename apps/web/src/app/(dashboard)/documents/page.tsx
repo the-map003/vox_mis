@@ -1,199 +1,29 @@
 'use client';
 
 import { useState } from 'react';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import {
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
   Plus, Search, Eye, Trash2, FileText, FileSpreadsheet, File, Tag,
 } from 'lucide-react';
 import {
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
   listDocuments,
   uploadDocumentFile,
   createDocumentLink,
   deleteDocument,
 } from '@/services/documents.service';
 import type { DocumentItem, DocumentListParams } from '@/services/documents.service';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { UploadDocumentModal } from '@/components/documents/UploadDocumentModal';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { DocumentDetailDrawer } from '@/components/documents/DocumentDetailDrawer';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { PageHeader } from '@/components/shared/PageHeader';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { StatusBadge } from '@/components/shared/StatusBadge';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { EmptyState } from '@/components/shared/EmptyState';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { CardSkeleton } from '@/components/shared/LoadingSkeleton';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { formatRelative } from '@/lib/formatters';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { resolveDocumentFileUrl } from '@/lib/documentUrls';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { DOCUMENT_CATEGORIES, ROLE_LABELS } from '@/lib/constants';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { getApiErrorMessage } from '@/lib/apiErrors';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { cn } from '@/lib/utils';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 import { toast } from 'sonner';
-
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
-  CHOIR_PRESIDENT: "Choir President",
-  TREASURER: "Treasurer",
-  SECRETARY: "Secretary",
-  CHOIR_TRAINER: "Choir Trainer",
-  DEPARTMENT_LEADER: "Department Leader",
-  MEMBER: "Member"
-};
 
 const CATEGORY_TABS = ['ALL', ...DOCUMENT_CATEGORIES] as const;
 
@@ -214,7 +44,10 @@ function formatFileSize(bytes: number): string {
 
 function visibilityShort(roles: string[]): string {
   if (!roles?.length) return 'Everyone';
-  if (roles.length === 1) return (ROLE_LABELS as any)[roles[0]] ?? roles[0] ?? roles[0];
+  if (roles.length === 1) {
+    const role = roles[0];
+    return role ? (ROLE_LABELS[role] ?? role) : 'Everyone';
+  }
   return `${roles.length} roles`;
 }
 
