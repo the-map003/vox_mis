@@ -70,6 +70,7 @@ export function createApp() {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(spec));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/v1/health', (_req, res) => res.json({ ok: true, service: 'vox-mis-api' }));
 
   app.use('/uploads', express.static(path.join(UPLOADS_ROOT)));
 

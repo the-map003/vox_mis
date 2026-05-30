@@ -69,7 +69,7 @@ attendanceRoutes.post(
 attendanceRoutes.get(
   '/member/:memberId',
   validate(memberAttendanceSchema),
-  (req, res) => controller.getByMember(req, res),
+  (req, res) => controller.getByMember(req as never, res),
 );
 
 attendanceRoutes.get(

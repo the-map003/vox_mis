@@ -64,7 +64,7 @@ membersRoutes.delete(
   (req, res) => controller.bulkPermanentRemove(req, res),
 );
 
-membersRoutes.get('/:id', validate(memberIdParamSchema), (req, res) => controller.get(req, res));
+membersRoutes.get('/:id', validate(memberIdParamSchema), (req, res) => controller.get(req as never, res));
 membersRoutes.post(
   '/:id/photo',
   requireRole(...memberManageRoles),
@@ -107,8 +107,8 @@ membersRoutes.delete(
   (req, res) => controller.permanentRemove(req, res),
 );
 
-membersRoutes.get('/:id/contributions', validate(memberIdParamSchema), (req, res) => controller.contributions(req, res));
-membersRoutes.get('/:id/attendance', validate(memberIdParamSchema), (req, res) => controller.attendance(req, res));
+membersRoutes.get('/:id/contributions', validate(memberIdParamSchema), (req, res) => controller.contributions(req as never, res));
+membersRoutes.get('/:id/attendance', validate(memberIdParamSchema), (req, res) => controller.attendance(req as never, res));
 membersRoutes.get('/:id/qr', requireRole(SystemRole.SUPER_ADMIN, SystemRole.CHOIR_PRESIDENT, SystemRole.SECRETARY), validate(memberIdParamSchema), (req, res) =>
   controller.regenerateQr(req, res),
 );
