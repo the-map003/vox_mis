@@ -29,6 +29,9 @@ import {
   FINANCE_MANAGE_ROLES,
   ATTENDANCE_MANAGE_ROLES,
   DEPARTMENT_MANAGE_ROLES,
+  MEMBER_LIST_ROLES,
+  MEMBER_CONTRIBUTION_VIEW_ROLES,
+  REPORTS_VIEW_ROLES,
 } from '@/lib/constants';
 import type { SystemRole } from '@vox/shared';
 
@@ -55,7 +58,7 @@ const navGroups: NavGroup[] = [
   {
     label: 'Members',
     items: [
-      { href: '/members', label: 'All Members', icon: <Users className={iconCls} /> },
+      { href: '/members', label: 'All Members', icon: <Users className={iconCls} />, roles: [...MEMBER_LIST_ROLES] },
       {
         href: '/departments',
         label: 'Departments',
@@ -68,6 +71,12 @@ const navGroups: NavGroup[] = [
   {
     label: 'Finance',
     items: [
+      {
+        href: '/finance/contributions',
+        label: 'My Contributions',
+        icon: <HandCoins className={iconCls} />,
+        roles: [...MEMBER_CONTRIBUTION_VIEW_ROLES],
+      },
       { href: '/finance/contributions', label: 'Contributions', icon: <HandCoins className={iconCls} />, roles: [...FINANCE_VIEW_ROLES] },
       { href: '/finance/income', label: 'Income', icon: <ArrowUpRight className={iconCls} />, roles: [...FINANCE_MANAGE_ROLES] },
       { href: '/finance/expenses', label: 'Expenses', icon: <ArrowDownRight className={iconCls} />, roles: [...FINANCE_MANAGE_ROLES] },
@@ -80,7 +89,7 @@ const navGroups: NavGroup[] = [
   },
   {
     label: 'Reports',
-    items: [{ href: '/reports', label: 'Reports', icon: <BarChart3 className={iconCls} /> }],
+    items: [{ href: '/reports', label: 'Reports', icon: <BarChart3 className={iconCls} />, roles: [...REPORTS_VIEW_ROLES] }],
   },
   {
     label: 'Documents',

@@ -34,6 +34,21 @@ export const memberAttendanceSchema = z.object({
   params: z.object({ memberId: z.string().min(1) }),
 });
 
+export const declareAvailabilitySchema = z.object({
+  query: z.object({}).passthrough(),
+  params: z.object({ eventId: z.string().min(1) }),
+  body: z.object({
+    available: z.boolean(),
+    reason: z.string().max(500).optional(),
+  }),
+});
+
+export const myEventAvailabilitySchema = z.object({
+  body: z.object({}).passthrough(),
+  query: z.object({}).passthrough(),
+  params: z.object({ eventId: z.string().min(1) }),
+});
+
 export const attendanceReportSchema = z.object({
   body: z.object({}).passthrough(),
   params: z.object({}).passthrough(),

@@ -27,10 +27,13 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
         if (!res.success || !res.data) return;
         const current = useAuthStore.getState().user;
         if (!current) return;
+        const m = res.data.member;
         useAuthStore.getState().updateUser({
           id: current.id,
           email: res.data.email,
           role: res.data.role as SystemRole,
+          memberId: m?.id ?? null,
+          memberName: m ? `${m.firstName} ${m.lastName}`.trim() : null,
         });
       })
       .catch(() => {

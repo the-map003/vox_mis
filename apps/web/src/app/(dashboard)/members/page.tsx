@@ -31,6 +31,7 @@ import {
   MEMBER_MANAGE_ROLES,
   MEMBER_ARCHIVE_ROLES,
   MEMBER_PERMANENT_DELETE_ROLES,
+  MEMBER_LIST_ROLES,
 } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/authStore';
@@ -46,6 +47,13 @@ export default function MembersPage() {
   const canManage = hydrated && hasAppRole(role, MEMBER_MANAGE_ROLES);
   const canArchive = hydrated && hasAppRole(role, MEMBER_ARCHIVE_ROLES);
   const canPermanentDelete = hydrated && hasAppRole(role, MEMBER_PERMANENT_DELETE_ROLES);
+  const canListMembers = hydrated && hasAppRole(role, MEMBER_LIST_ROLES);
+
+  useEffect(() => {
+    if (hydrated && role && !hasAppRole(role, MEMBER_LIST_ROLES)) {
+      router.replace('/dashboard');
+    }
+  }, [hydrated, role, router]);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -203,6 +211,8 @@ export default function MembersPage() {
     }
     bulkPermanentDeleteMutation.mutate(selectedIds);
   }
+
+  if (hydrated && !canListMembers) return null;
 
   return (
     <div className="max-w-7xl space-y-6">

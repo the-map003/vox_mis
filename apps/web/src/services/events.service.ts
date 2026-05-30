@@ -35,7 +35,15 @@ export type EventDetail = {
     total: number;
     present: number;
     absent: number;
+    pending: number;
     rate: number;
+    officialCount: number;
+  };
+  availabilitySummary: {
+    totalMembers: number;
+    available: number;
+    unavailable: number;
+    noResponse: number;
   };
 };
 
@@ -54,6 +62,9 @@ export type AttendanceSheetMember = {
   present: boolean | null;
   checkedAt: string | null;
   notes: string | null;
+  willAttend?: boolean | null;
+  availabilityNote?: string | null;
+  availabilityAt?: string | null;
 };
 
 export type EventAttendance = {

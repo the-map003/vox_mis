@@ -37,6 +37,7 @@ import {
 } from '@/services/settings.service';
 import { getMe, updateProfile, changePassword } from '@/services/auth.service';
 import { FinanceSettingsTab } from '@/components/finance/FinanceSettingsTab';
+import { InstallAppSettingsPanel } from '@/components/install/InstallAppSettingsPanel';
 import { useAuthStore } from '@/store/authStore';
 import type { OrgSettings, UserItem, AuditLogParams } from '@/services/settings.service';
 import type { SystemRole } from '@vox/shared';
@@ -247,6 +248,8 @@ function ProfileTab() {
           Update Password
         </button>
       </form>
+
+      <InstallAppSettingsPanel />
     </div>
   );
 }

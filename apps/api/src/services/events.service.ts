@@ -66,21 +66,51 @@ export class EventsService {
   }
 
   async getById(id: string) {
-    const event = await prisma.event.findUnique({
-      where: { id },
-      include: { attendances: { select: { present: true } } },
-    });
+    const [event, activeMemberCount] = await Promise.all([
+      prisma.event.findUnique({
+        where: { id },
+        include: {
+          attendances: {
+            select: {
+              present: true,
+              checkedAt: true,
+              willAttend: true,
+            },
+          },
+        },
+      }),
+      prisma.member.count({ where: { status: 'ACTIVE' } }),
+    ]);
     if (!event) return null;
 
-    const total = event.attendances.length;
-    const present = event.attendances.filter((a) => a.present).length;
-    const absent = total - present;
-    const rate = total === 0 ? 0 : Math.round((present / total) * 100);
+    const official = event.attendances.filter((a) => a.checkedAt != null);
+    const present = official.filter((a) => a.present).length;
+    const absent = official.filter((a) => !a.present).length;
+    const officialCount = official.length;
+    const rate = officialCount === 0 ? 0 : Math.round((present / officialCount) * 100);
+
+    const declared = event.attendances.filter((a) => a.willAttend !== null);
+    const available = event.attendances.filter((a) => a.willAttend === true).length;
+    const unavailable = event.attendances.filter((a) => a.willAttend === false).length;
+    const noResponse = Math.max(0, activeMemberCount - declared.length);
 
     const { attendances: _, ...eventData } = event;
     return {
       ...eventData,
-      attendanceSummary: { total, present, absent, rate },
+      attendanceSummary: {
+        total: activeMemberCount,
+        present,
+        absent,
+        pending: Math.max(0, activeMemberCount - officialCount),
+        rate,
+        officialCount,
+      },
+      availabilitySummary: {
+        totalMembers: activeMemberCount,
+        available,
+        unavailable,
+        noResponse,
+      },
     };
   }
 

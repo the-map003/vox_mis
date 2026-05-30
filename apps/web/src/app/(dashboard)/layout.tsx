@@ -16,6 +16,7 @@ const pageTitles: Record<string, string> = {
   '/departments': 'Departments',
   '/attendance': 'Attendance',
   '/finance/contributions': 'Contributions',
+  '/finance/my-contributions': 'My Contributions',
   '/finance/income': 'Income',
   '/finance/expenses': 'Expenses',
   '/finance/budget': 'Budget',

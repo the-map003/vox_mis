@@ -156,6 +156,35 @@ export const FINANCE_DASHBOARD_ROLES = FINANCE_MANAGE_ROLES;
 /** Roles that may record and manage contributions. */
 export const CONTRIBUTION_MANAGE_ROLES = ['SUPER_ADMIN', 'CHOIR_PRESIDENT', 'TREASURER'] as const;
 
+/** Regular members may view only their own contribution history. */
+export const MEMBER_CONTRIBUTION_VIEW_ROLES = ['MEMBER'] as const;
+
+/** Roles that may open organization reports (not regular members). */
+export const REPORTS_VIEW_ROLES = [
+  'SUPER_ADMIN',
+  'CHOIR_PRESIDENT',
+  'TREASURER',
+  'SECRETARY',
+  'CHOIR_TRAINER',
+  'DEPARTMENT_LEADER',
+] as const;
+
+/** Roles that may list or browse all members. */
+export const MEMBER_LIST_ROLES = MEMBER_STATS_ROLES;
+
+/** Roles that may declare availability for upcoming events (self only). */
+export const EVENT_AVAILABILITY_ROLES = ['MEMBER'] as const;
+
+/** Roles that may view member availability declarations on the dashboard. */
+export const EVENT_AVAILABILITY_VIEW_ROLES = [
+  'SUPER_ADMIN',
+  'CHOIR_PRESIDENT',
+  'TREASURER',
+  'SECRETARY',
+  'CHOIR_TRAINER',
+  'DEPARTMENT_LEADER',
+] as const;
+
 /** Roles that may view contribution summary on the dashboard. */
 export const CONTRIBUTION_SUMMARY_ROLES = ['SUPER_ADMIN', 'CHOIR_PRESIDENT', 'TREASURER', 'SECRETARY'] as const;
 

@@ -321,15 +321,19 @@ model Event {
 }
 
 model Attendance {
-  id        String   @id @default(cuid())
-  memberId  String
-  member    Member   @relation(fields: [memberId], references: [id])
-  eventId   String
-  event     Event    @relation(fields: [eventId], references: [id])
-  present   Boolean  @default(false)
-  checkedAt DateTime?
-  notes     String?
-  createdAt DateTime @default(now())
+  id                String    @id @default(cuid())
+  memberId          String
+  member            Member    @relation(fields: [memberId], references: [id])
+  eventId           String
+  event             Event     @relation(fields: [eventId], references: [id])
+  present           Boolean   @default(false)
+  checkedAt         DateTime?
+  notes             String?
+  /// Member self-declaration before the event (distinct from official present/absent).
+  willAttend        Boolean?
+  availabilityNote  String?
+  availabilityAt    DateTime?
+  createdAt         DateTime  @default(now())
 
   @@unique([memberId, eventId])
   @@index([eventId])

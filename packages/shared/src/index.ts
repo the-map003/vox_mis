@@ -14,6 +14,8 @@ export type JwtUser = {
   id: string;
   email: string;
   role: SystemRole;
+  memberId?: string | null;
+  memberName?: string | null;
 };
 
 export enum SystemRole {

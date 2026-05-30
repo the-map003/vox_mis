@@ -49,6 +49,10 @@ export function dismissInstallPrompt() {
   localStorage.setItem(DISMISS_KEY, String(Date.now()));
 }
 
+export function clearInstallDismissal() {
+  localStorage.removeItem(DISMISS_KEY);
+}
+
 export function registerServiceWorker() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   if (process.env.NODE_ENV === 'development') {

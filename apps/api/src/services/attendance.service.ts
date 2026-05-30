@@ -13,7 +13,15 @@ export class AttendanceService {
 
     const records = await prisma.attendance.findMany({
       where: { eventId },
-      select: { memberId: true, present: true, checkedAt: true, notes: true },
+      select: {
+        memberId: true,
+        present: true,
+        checkedAt: true,
+        notes: true,
+        willAttend: true,
+        availabilityNote: true,
+        availabilityAt: true,
+      },
     });
 
     const recordMap = new Map(records.map((r) => [r.memberId, r]));
@@ -22,9 +30,13 @@ export class AttendanceService {
       const record = recordMap.get(member.id);
       return {
         ...member,
-        present: record?.present ?? null,
+        // Official present/absent only after a leader records attendance (checkedAt set).
+        present: record?.checkedAt != null ? record.present : null,
         checkedAt: record?.checkedAt ?? null,
         notes: record?.notes ?? null,
+        willAttend: record?.willAttend ?? null,
+        availabilityNote: record?.availabilityNote ?? null,
+        availabilityAt: record?.availabilityAt ?? null,
       };
     });
 
@@ -43,11 +55,11 @@ export class AttendanceService {
             memberId: record.memberId,
             eventId,
             present: record.present,
-            checkedAt: record.present ? new Date() : null,
+            checkedAt: new Date(),
           },
           update: {
             present: record.present,
-            checkedAt: record.present ? new Date() : null,
+            checkedAt: new Date(),
           },
         }),
       ),
@@ -80,6 +92,166 @@ export class AttendanceService {
     });
 
     return { attendance, member: { id: member.id, firstName: member.firstName, lastName: member.lastName, memberNumber: member.memberNumber } };
+  }
+
+  async getMyAvailability(eventId: string, memberId: string) {
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) return null;
+
+    const record = await prisma.attendance.findUnique({
+      where: { memberId_eventId: { memberId, eventId } },
+      select: {
+        willAttend: true,
+        availabilityNote: true,
+        availabilityAt: true,
+        present: true,
+      },
+    });
+
+    return {
+      event: {
+        id: event.id,
+        title: event.title,
+        type: event.type,
+        eventDate: event.eventDate,
+        location: event.location,
+      },
+      willAttend: record?.willAttend ?? null,
+      availabilityNote: record?.availabilityNote ?? null,
+      availabilityAt: record?.availabilityAt ?? null,
+      present: record?.present ?? false,
+    };
+  }
+
+  async declareAvailability(
+    eventId: string,
+    memberId: string,
+    input: { available: boolean; reason?: string },
+  ) {
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) return null;
+
+    const note = input.available ? null : (input.reason?.trim() || null);
+    if (!input.available && !note) {
+      return { error: 'REASON_REQUIRED' as const };
+    }
+
+    const attendance = await prisma.attendance.upsert({
+      where: { memberId_eventId: { memberId, eventId } },
+      create: {
+        memberId,
+        eventId,
+        willAttend: input.available,
+        availabilityNote: note,
+        availabilityAt: new Date(),
+      },
+      update: {
+        willAttend: input.available,
+        availabilityNote: note,
+        availabilityAt: new Date(),
+      },
+    });
+
+    return { attendance };
+  }
+
+  async getUpcomingAvailability(limit = 8) {
+    const now = new Date();
+
+    const events = await prisma.event.findMany({
+      where: { eventDate: { gte: now } },
+      orderBy: { eventDate: 'asc' },
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        eventDate: true,
+        location: true,
+      },
+    });
+
+    if (events.length === 0) return [];
+
+    const activeMembers = await prisma.member.findMany({
+      where: { status: 'ACTIVE' },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        memberNumber: true,
+        voicePart: true,
+      },
+      orderBy: { lastName: 'asc' },
+    });
+
+    const eventIds = events.map((e) => e.id);
+    const records = await prisma.attendance.findMany({
+      where: { eventId: { in: eventIds } },
+      select: {
+        eventId: true,
+        memberId: true,
+        willAttend: true,
+        availabilityNote: true,
+        availabilityAt: true,
+      },
+    });
+
+    return events.map((event) => {
+      const eventRecords = records.filter((r) => r.eventId === event.id);
+      const available: Array<{
+        id: string;
+        firstName: string;
+        lastName: string;
+        memberNumber: string;
+        voicePart: string | null;
+        availabilityAt: Date | null;
+      }> = [];
+      const unavailable: Array<{
+        id: string;
+        firstName: string;
+        lastName: string;
+        memberNumber: string;
+        voicePart: string | null;
+        reason: string | null;
+        availabilityAt: Date | null;
+      }> = [];
+      const undeclared: Array<{
+        id: string;
+        firstName: string;
+        lastName: string;
+        memberNumber: string;
+        voicePart: string | null;
+      }> = [];
+
+      for (const member of activeMembers) {
+        const rec = eventRecords.find((r) => r.memberId === member.id);
+        if (!rec || rec.willAttend === null) {
+          undeclared.push(member);
+        } else if (rec.willAttend) {
+          available.push({ ...member, availabilityAt: rec.availabilityAt });
+        } else {
+          unavailable.push({
+            ...member,
+            reason: rec.availabilityNote,
+            availabilityAt: rec.availabilityAt,
+          });
+        }
+      }
+
+      return {
+        event,
+        summary: {
+          total: activeMembers.length,
+          available: available.length,
+          unavailable: unavailable.length,
+          undeclared: undeclared.length,
+        },
+        available,
+        unavailable,
+        undeclared,
+      };
+    });
   }
 
   async getByMember(memberId: string) {

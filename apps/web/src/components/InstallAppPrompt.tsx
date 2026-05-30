@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, Share, X, Smartphone, Monitor } from 'lucide-react';
+import { X, Smartphone, Monitor } from 'lucide-react';
 import {
   detectInstallPlatform,
   dismissInstallPrompt,
@@ -12,65 +12,7 @@ import {
   type BeforeInstallPromptEvent,
   type InstallPlatform,
 } from '@/lib/pwa';
-import { cn } from '@/lib/utils';
-
-function PlatformInstructions({
-  platform,
-  canNativeInstall,
-}: {
-  platform: InstallPlatform;
-  canNativeInstall: boolean;
-}) {
-  if (platform === 'ios') {
-    return (
-      <ol className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300 list-decimal list-inside">
-        <li>
-          Tap <Share className="inline h-4 w-4 align-text-bottom mx-0.5" /> <strong>Share</strong> in the Safari toolbar (bottom or top).
-        </li>
-        <li>
-          Scroll and tap <strong>Add to Home Screen</strong>.
-        </li>
-        <li>
-          Tap <strong>Add</strong> — the app icon will appear on your home screen.
-        </li>
-      </ol>
-    );
-  }
-
-  if (platform === 'android') {
-    return (
-      <ol className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300 list-decimal list-inside">
-        <li>Tap <strong>Install app</strong> below, or open the browser menu (⋮).</li>
-        <li>
-          Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.
-        </li>
-        <li>Confirm — open Vox Amoris from your home screen like any app.</li>
-      </ol>
-    );
-  }
-
-  if (canNativeInstall) {
-    return (
-      <ol className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300 list-decimal list-inside">
-        <li>Click <strong>Install app</strong> below.</li>
-        <li>Confirm the browser install dialog.</li>
-        <li>Launch Vox Amoris from your Start menu, taskbar, or desktop shortcut.</li>
-      </ol>
-    );
-  }
-
-  return (
-    <ol className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300 list-decimal list-inside">
-      <li>
-        In <strong>Chrome</strong> or <strong>Edge</strong>, look for the install icon (⊕ or monitor) in the address bar on the right.
-      </li>
-      <li>
-        Or open the browser menu (⋮) and choose <strong>Install Vox Amoris</strong> or <strong>Install app</strong>.
-      </li>
-      <li>Confirm — the app opens in its own window without the browser tabs.</li>
-    </ol>
-  );
-}
+import { InstallAppActions, InstallAppInstructions } from '@/components/install/InstallAppInstructions';
 
 export function InstallAppPrompt() {
   const [visible, setVisible] = useState(false);
@@ -175,7 +117,7 @@ export function InstallAppPrompt() {
         </div>
 
         <div className="px-4 py-4">
-          <PlatformInstructions platform={platform} canNativeInstall={canNativeInstall} />
+          <InstallAppInstructions platform={platform} canNativeInstall={canNativeInstall} />
 
           {platform === 'desktop' && !canNativeInstall && (
             <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
@@ -183,29 +125,13 @@ export function InstallAppPrompt() {
             </p>
           )}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {canNativeInstall && (
-              <button
-                type="button"
-                onClick={handleInstall}
-                disabled={installing}
-                className="inline-flex flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-400)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-300)] disabled:opacity-50"
-              >
-                <Download className="h-4 w-4" />
-                {installing ? 'Installing…' : 'Install app'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleDismiss}
-              className={cn(
-                'rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/5',
-                !canNativeInstall && 'flex-1',
-              )}
-            >
-              {canNativeInstall ? 'Not now' : platform === 'desktop' ? 'Close' : 'Got it'}
-            </button>
-          </div>
+          <InstallAppActions
+            platform={platform}
+            canNativeInstall={canNativeInstall}
+            installing={installing}
+            onInstall={handleInstall}
+            onDismiss={handleDismiss}
+          />
 
           {platform === 'ios' && (
             <p className="mt-3 text-[11px] text-slate-400 text-center">

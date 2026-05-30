@@ -25,9 +25,12 @@ import { useAuthStore } from '@/store/authStore';
 import { AlertTriangle as AlertTriangleIcon } from 'lucide-react';
 import {
   CONTRIBUTION_SUMMARY_ROLES,
+  EVENT_AVAILABILITY_VIEW_ROLES,
   FINANCE_DASHBOARD_ROLES,
   MEMBER_STATS_ROLES,
 } from '@/lib/constants';
+import { MemberDashboard } from '@/components/dashboard/MemberDashboard';
+import { MemberAvailabilityDashboard } from '@/components/dashboard/MemberAvailabilityDashboard';
 import type { SystemRole } from '@vox/shared';
 
 const stagger = {
@@ -48,9 +51,11 @@ export default function DashboardPage() {
   const hydrated = useAuthStore((s) => s.hydrated);
   const role = user?.role;
 
+  const isMemberRole = role === 'MEMBER';
   const canViewMemberStats = roleIn(role, MEMBER_STATS_ROLES);
   const canViewFinance = roleIn(role, FINANCE_DASHBOARD_ROLES);
   const canViewContributions = roleIn(role, CONTRIBUTION_SUMMARY_ROLES);
+  const canViewMemberAvailability = roleIn(role, EVENT_AVAILABILITY_VIEW_ROLES);
 
   const {
     data: memberStats,
@@ -135,6 +140,10 @@ export default function DashboardPage() {
   });
 
   if (!hydrated || !user) return null;
+
+  if (isMemberRole) {
+    return <MemberDashboard />;
+  }
 
   const loadingPrimary =
     (canViewMemberStats && loadingMembers) ||
@@ -282,6 +291,10 @@ export default function DashboardPage() {
             )
           )}
         </div>
+      )}
+
+      {canViewMemberAvailability && (
+        <MemberAvailabilityDashboard />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { ok } from '../utils/apiResponse.js';
 import { MembersService } from '../services/members.service.js';
+import type { AuthedRequest } from '../middleware/auth.middleware.js';
+import { assertMemberRecordAccess } from '../utils/memberAccess.js';
 
 const service = new MembersService();
 
@@ -43,9 +45,10 @@ export class MembersController {
     return res.json(ok(await service.stats(), 'Member stats'));
   }
 
-  async get(req: Request, res: Response) {
+  async get(req: AuthedRequest, res: Response) {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (!id) return res.status(400).json({ success: false, data: null, message: 'Missing id' });
+    if (!(await assertMemberRecordAccess(req, res, id))) return;
     const data = await service.getById(id);
     if (!data) return res.status(404).json({ success: false, data: null, message: 'Member not found' });
     return res.json(ok(data, 'Member'));
@@ -116,15 +119,17 @@ export class MembersController {
     return res.json(ok(result, 'Members permanently deleted'));
   }
 
-  async contributions(req: Request, res: Response) {
+  async contributions(req: AuthedRequest, res: Response) {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (!id) return res.status(400).json({ success: false, data: null, message: 'Missing id' });
+    if (!(await assertMemberRecordAccess(req, res, id))) return;
     return res.json(ok(await service.contributions(id), 'Contributions'));
   }
 
-  async attendance(req: Request, res: Response) {
+  async attendance(req: AuthedRequest, res: Response) {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (!id) return res.status(400).json({ success: false, data: null, message: 'Missing id' });
+    if (!(await assertMemberRecordAccess(req, res, id))) return;
     return res.json(ok(await service.attendance(id), 'Attendance'));
   }
 

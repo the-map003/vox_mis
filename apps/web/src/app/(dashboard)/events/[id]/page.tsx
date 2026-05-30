@@ -20,6 +20,7 @@ import { formatDateTime } from '@/lib/formatters';
 import { exportEventToExcel } from '@/lib/exportEventReport';
 import { getApiErrorMessage } from '@/lib/apiErrors';
 import { ATTENDANCE_MANAGE_ROLES, EVENT_DELETE_ROLES } from '@/lib/constants';
+import { MemberEventAvailability } from '@/components/events/MemberEventAvailability';
 import { hasAppRole } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
@@ -32,6 +33,7 @@ export default function EventDetailPage() {
   const queryClient = useQueryClient();
   const role = useAuthStore((s) => s.user?.role);
   const hydrated = useAuthStore((s) => s.hydrated);
+  const isMemberRole = hydrated && role === 'MEMBER';
   const canLeadEvent = hydrated && hasAppRole(role, EVENT_DELETE_ROLES);
   const canManageAttendance = hydrated && hasAppRole(role, ATTENDANCE_MANAGE_ROLES);
   const canViewAttendanceSheet = canManageAttendance || canLeadEvent;
@@ -90,7 +92,7 @@ export default function EventDetailPage() {
   function startEditingAttendance() {
     const initial: Record<string, boolean> = {};
     for (const m of sheet) {
-      initial[m.id] = m.present ?? false;
+      initial[m.id] = m.checkedAt != null ? (m.present ?? false) : false;
     }
     setAttendanceState(initial);
     setEditingAttendance(true);
@@ -197,21 +199,43 @@ export default function EventDetailPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-[var(--border)]">
-            <SummaryCard icon={<Users className="h-5 w-5 text-blue-500" />} label="Total Invited" value={event.attendanceSummary.total} />
-            <SummaryCard icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />} label="Present" value={event.attendanceSummary.present} />
-            <SummaryCard icon={<XCircle className="h-5 w-5 text-red-500" />} label="Absent" value={event.attendanceSummary.absent} />
-            <SummaryCard
-              icon={<Clock className="h-5 w-5 text-amber-500" />}
-              label="Attendance Rate"
-              value={`${event.attendanceSummary.rate}%`}
-            />
-          </div>
+          {!isMemberRole && event.availabilitySummary && (
+            <div className="mt-6 pt-6 border-t border-[var(--border)] space-y-4">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                  Member availability (declared)
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <SummaryCard icon={<Users className="h-5 w-5 text-blue-500" />} label="Active Members" value={event.availabilitySummary.totalMembers} />
+                  <SummaryCard icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />} label="Available" value={event.availabilitySummary.available} />
+                  <SummaryCard icon={<XCircle className="h-5 w-5 text-red-500" />} label="Unavailable" value={event.availabilitySummary.unavailable} />
+                  <SummaryCard icon={<Clock className="h-5 w-5 text-amber-500" />} label="No Response" value={event.availabilitySummary.noResponse} />
+                </div>
+              </div>
+              {(event.attendanceSummary.officialCount ?? 0) > 0 && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                    Official attendance (at event)
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <SummaryCard icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />} label="Present" value={event.attendanceSummary.present} />
+                    <SummaryCard icon={<XCircle className="h-5 w-5 text-red-500" />} label="Absent" value={event.attendanceSummary.absent} />
+                    <SummaryCard icon={<Users className="h-5 w-5 text-slate-400" />} label="Not Marked" value={event.attendanceSummary.pending} />
+                    <SummaryCard icon={<Clock className="h-5 w-5 text-amber-500" />} label="Attendance Rate" value={`${event.attendanceSummary.rate}%`} />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center text-slate-500">
           Event not found.
         </div>
+      )}
+
+      {isMemberRole && event && (
+        <MemberEventAvailability eventId={event.id} eventDate={event.eventDate} />
       )}
 
       {canViewAttendanceSheet ? (
@@ -261,12 +285,14 @@ export default function EventDetailPage() {
                   <tr className="border-b border-[var(--border)] bg-slate-50/50 dark:bg-white/[.02]">
                     <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">Member</th>
                     <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider hidden sm:table-cell">Voice Part</th>
-                    <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">Status</th>
+                    <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider hidden md:table-cell">Declared</th>
+                    <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">At event</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortedSheet.map((m) => {
                     const isPresent = editingAttendance ? attendanceState[m.id] ?? false : m.present;
+                    const officialStatus = m.checkedAt != null ? isPresent : null;
                     return (
                       <tr key={m.id} className="border-b border-[var(--border)] last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[.02] transition-colors">
                         <td className="py-3 px-4">
@@ -280,6 +306,17 @@ export default function EventDetailPage() {
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
+                        <td className="py-3 px-4 text-center hidden md:table-cell">
+                          {m.willAttend === true && (
+                            <span className="text-xs font-medium text-emerald-600">Available</span>
+                          )}
+                          {m.willAttend === false && (
+                            <span className="text-xs font-medium text-red-600" title={m.availabilityNote ?? undefined}>
+                              Unavailable{m.availabilityNote ? ` · ${m.availabilityNote}` : ''}
+                            </span>
+                          )}
+                          {m.willAttend == null && <span className="text-xs text-slate-400">—</span>}
+                        </td>
                         <td className="py-3 px-4 text-center">
                           {editingAttendance && canManageAttendance ? (
                             <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -292,7 +329,7 @@ export default function EventDetailPage() {
                               <span className="text-xs">{attendanceState[m.id] ? 'Present' : 'Absent'}</span>
                             </label>
                           ) : (
-                            <AttendanceDot present={isPresent} />
+                            <AttendanceDot present={officialStatus} pendingLabel={m.willAttend === true ? 'Awaiting check-in' : undefined} />
                           )}
                         </td>
                       </tr>
@@ -338,8 +375,20 @@ function SummaryCard({ icon, label, value }: { icon: React.ReactNode; label: str
   );
 }
 
-function AttendanceDot({ present }: { present: boolean | null }) {
-  if (present === null) return <span className="text-xs text-slate-400">—</span>;
+function AttendanceDot({
+  present,
+  pendingLabel,
+}: {
+  present: boolean | null;
+  pendingLabel?: string;
+}) {
+  if (present === null) {
+    return (
+      <span className="text-xs text-slate-400">
+        {pendingLabel ?? 'Not marked'}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1.5 text-xs">
       <span className={cn('h-2.5 w-2.5 rounded-full', present ? 'bg-emerald-500' : 'bg-red-500')} />

@@ -1,7 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '@/store/authStore';
+import { REPORTS_VIEW_ROLES } from '@/lib/constants';
+import { hasAppRole } from '@/lib/roles';
 import {
   BarChart3,
   FileText,
@@ -122,6 +126,16 @@ const periodPresets: Array<{ key: ReportPeriodPreset; label: string }> = [
 ];
 
 export default function ReportsPage() {
+  const router = useRouter();
+  const role = useAuthStore((s) => s.user?.role);
+  const hydrated = useAuthStore((s) => s.hydrated);
+
+  const denied = hydrated && !!role && !hasAppRole(role, REPORTS_VIEW_ROLES);
+
+  useEffect(() => {
+    if (denied) router.replace('/dashboard');
+  }, [denied, router]);
+
   const [activeReport, setActiveReport] = useState<ReportType | null>(null);
   const [periodPreset, setPeriodPreset] = useState<ReportPeriodPreset>('month');
   const defaultRange = getPresetDateRange('month');
@@ -232,6 +246,8 @@ export default function ReportsPage() {
       setExporting(null);
     }
   }
+
+  if (denied) return null;
 
   return (
     <div className="max-w-7xl space-y-6">

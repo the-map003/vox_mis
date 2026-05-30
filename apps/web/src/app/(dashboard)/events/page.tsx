@@ -20,7 +20,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { TableSkeleton } from '@/components/shared/LoadingSkeleton';
 import { formatDateTime } from '@/lib/formatters';
-import { EVENT_TYPES, EVENT_DELETE_ROLES } from '@/lib/constants';
+import { EVENT_TYPES, EVENT_DELETE_ROLES, EVENT_MANAGE_ROLES } from '@/lib/constants';
 import { hasAppRole } from '@/lib/roles';
 import { regroupEventsByLocalDate } from '@/lib/reportPeriods';
 import { cn } from '@/lib/utils';
@@ -32,8 +32,10 @@ export default function EventsPage() {
   const queryClient = useQueryClient();
   const role = useAuthStore((s) => s.user?.role);
   const hydrated = useAuthStore((s) => s.hydrated);
+  const canManageEvents = hydrated && hasAppRole(role, EVENT_MANAGE_ROLES);
   const canLeadEvent = hydrated && hasAppRole(role, EVENT_DELETE_ROLES);
   const canDeleteEvent = canLeadEvent;
+  const isMemberRole = hydrated && role === 'MEMBER';
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
@@ -156,7 +158,11 @@ export default function EventsPage() {
     <div className="max-w-7xl space-y-6">
       <PageHeader
         title="Events"
-        description="Manage choir events, rehearsals, and masses."
+        description={
+          isMemberRole
+            ? 'View upcoming events and mark your availability.'
+            : 'Manage choir events, rehearsals, and masses.'
+        }
         badge={
           pagination ? (
             <span className="rounded-full bg-[var(--accent-400)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-500)]">
@@ -165,13 +171,15 @@ export default function EventsPage() {
           ) : undefined
         }
         actions={
-          <button
-            onClick={() => setShowForm(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-400)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-300)] transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-            Create Event
-          </button>
+          canManageEvents ? (
+            <button
+              onClick={() => setShowForm(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-400)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-300)] transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              Create Event
+            </button>
+          ) : undefined
         }
       />
 

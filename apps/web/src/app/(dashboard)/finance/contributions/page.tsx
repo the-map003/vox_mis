@@ -27,7 +27,8 @@ import { TableSkeleton, CardSkeleton } from '@/components/shared/LoadingSkeleton
 import { FinanceRowActions } from '@/components/finance/FinanceRowActions';
 import { DetailDrawer } from '@/components/finance/DetailDrawer';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { CONTRIBUTION_STATUSES, CONTRIBUTION_MANAGE_ROLES } from '@/lib/constants';
+import { CONTRIBUTION_STATUSES, CONTRIBUTION_MANAGE_ROLES, MEMBER_CONTRIBUTION_VIEW_ROLES } from '@/lib/constants';
+import { hasAppRole } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +43,7 @@ export default function ContributionsPage() {
   const queryClient = useQueryClient();
   const userRole = useAuthStore((s) => s.user?.role);
   const canManage = !!userRole && (CONTRIBUTION_MANAGE_ROLES as readonly string[]).includes(userRole);
+  const isMemberView = hasAppRole(userRole, MEMBER_CONTRIBUTION_VIEW_ROLES);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -85,10 +87,12 @@ export default function ContributionsPage() {
   const { data: summaryData, isLoading: summaryLoading } = useQuery({
     queryKey: ['contributions-summary'],
     queryFn: getContributionSummary,
+    enabled: !isMemberView,
   });
 
   const { data: membersData } = useQuery({
     queryKey: ['members-dropdown', memberSearch],
+    enabled: !isMemberView,
     queryFn: () => listMembers({ page: 1, pageSize: 50, ...(memberSearch ? { q: memberSearch } : {}) }),
   });
 
@@ -305,8 +309,12 @@ export default function ContributionsPage() {
   return (
     <div className="max-w-7xl space-y-6">
       <PageHeader
-        title="Contributions"
-        description="Track and manage member contribution payments."
+        title={isMemberView ? 'My Contributions' : 'Contributions'}
+        description={
+          isMemberView
+            ? 'Your contribution payment history.'
+            : 'Track and manage member contribution payments.'
+        }
         badge={
           pagination ? (
             <span className="rounded-full bg-[var(--accent-400)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-500)]">
@@ -346,7 +354,7 @@ export default function ContributionsPage() {
       />
 
       {/* Summary Cards */}
-      {summaryLoading ? (
+      {!isMemberView && (summaryLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <CardSkeleton />
           <CardSkeleton />
@@ -373,7 +381,7 @@ export default function ContributionsPage() {
             </p>
           </div>
         </div>
-      )}
+      ))}
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-3">
