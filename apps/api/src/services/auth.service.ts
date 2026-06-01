@@ -23,7 +23,8 @@ function parseExpirySeconds(expiresIn: string): number {
 
 export class AuthService {
   async login(email: string, password: string) {
-    const user = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user || !user.isActive) return null;
 
     const ok = await bcrypt.compare(password, user.passwordHash);

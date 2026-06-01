@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Music2 } from 'lucide-react';
 import { login } from '@/services/auth.service';
 import { useAuthStore } from '@/store/authStore';
+import { getApiErrorMessage } from '@/lib/apiErrors';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -53,14 +54,15 @@ function LoginPageInner() {
       return;
     }
     setLoading(true);
+    const normalizedEmail = email.trim().toLowerCase();
     try {
-      const res = await login({ email, password });
+      const res = await login({ email: normalizedEmail, password });
       if (!res.success) throw new Error(res.message);
       setSession(res.data.accessToken, res.data.user);
       toast.success('Welcome back');
       router.push(target);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Login failed';
+      const msg = getApiErrorMessage(err, 'Login failed');
       setError(msg);
       toast.error(msg);
     } finally {
