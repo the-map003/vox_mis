@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { AuthController } from '../controllers/auth.controller.js';
 import { validate } from '../middleware/validate.middleware.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import {
   changePasswordSchema,
@@ -40,22 +41,22 @@ const authLimiter = rateLimit({
  *     responses:
  *       200: { description: OK }
  */
-authRoutes.post('/login', authLimiter, validate(loginSchema), (req, res) => controller.login(req, res));
+authRoutes.post('/login', authLimiter, validate(loginSchema), asyncHandler((req, res) => controller.login(req, res)));
 
-authRoutes.post('/refresh', authLimiter, (req, res) => controller.refresh(req, res));
-authRoutes.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), (req, res) =>
+authRoutes.post('/refresh', authLimiter, asyncHandler((req, res) => controller.refresh(req, res)));
+authRoutes.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler((req, res) =>
   controller.forgotPassword(req, res),
-);
-authRoutes.post('/reset-password', authLimiter, validate(resetPasswordSchema), (req, res) =>
+));
+authRoutes.post('/reset-password', authLimiter, validate(resetPasswordSchema), asyncHandler((req, res) =>
   controller.resetPassword(req, res),
-);
+));
 
-authRoutes.get('/me', requireAuth, (req, res) => controller.me(req as never, res));
-authRoutes.patch('/profile', requireAuth, validate(updateProfileSchema), (req, res) =>
+authRoutes.get('/me', requireAuth, asyncHandler((req, res) => controller.me(req as never, res)));
+authRoutes.patch('/profile', requireAuth, validate(updateProfileSchema), asyncHandler((req, res) =>
   controller.updateProfile(req as never, res),
-);
-authRoutes.post('/logout', requireAuth, (req, res) => controller.logout(req as never, res));
-authRoutes.patch('/change-password', requireAuth, validate(changePasswordSchema), (req, res) =>
+));
+authRoutes.post('/logout', requireAuth, asyncHandler((req, res) => controller.logout(req as never, res)));
+authRoutes.patch('/change-password', requireAuth, validate(changePasswordSchema), asyncHandler((req, res) =>
   controller.changePassword(req as never, res),
-);
+));
 

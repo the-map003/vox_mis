@@ -14,7 +14,13 @@ function mustGetEnv(name: string): string {
 
 export class AuthController {
   async login(req: Request, res: Response) {
-    const { email, password } = req.body as { email: string; password: string };
+    const raw = req.body as { email?: string; password?: string; body?: { email?: string; password?: string } };
+    const nested = raw.body;
+    const email = nested?.email ?? raw.email;
+    const password = nested?.password ?? raw.password;
+    if (!email || !password) {
+      return res.status(400).json({ success: false, data: null, message: 'Email and password are required' });
+    }
     const result = await service.login(email, password);
     if (!result) return res.status(401).json({ success: false, data: null, message: 'Invalid credentials' });
 

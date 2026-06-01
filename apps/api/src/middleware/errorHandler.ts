@@ -8,6 +8,12 @@ type PrismaInitError = {
   clientVersion?: string;
 };
 
+type PrismaKnownError = {
+  name: string;
+  code?: string;
+  message?: string;
+};
+
 type ApiErrorShape = {
   success: false;
   message: string;
@@ -40,6 +46,18 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       message:
         'Database unavailable. Ensure PostgreSQL is running and DATABASE_URL is correct, then restart the API server.',
     });
+  }
+
+  if (typeof err === 'object' && err !== null && (err as PrismaKnownError).name === 'PrismaClientKnownRequestError') {
+    const code = (err as PrismaKnownError).code;
+    logger.error('Database query failed', { err, code, method: req.method, path: req.path });
+    if (code === 'P2021') {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        message: 'Database schema is out of date. Run `pnpm db:migrate:prod` and `pnpm db:seed` on the server.',
+      });
+    }
   }
 
   logger.error('Unhandled error', {

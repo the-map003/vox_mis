@@ -14,8 +14,13 @@ export function validate(schema: ZodType<RequestShape>) {
       params: req.params ?? {},
     });
     req.body = parsed.body;
-    req.query = parsed.query;
-    req.params = parsed.params;
+    // Merge into Express's query/params objects (typed as ParsedQs / ParamsDictionary).
+    if (parsed.query && typeof parsed.query === 'object') {
+      Object.assign(req.query, parsed.query as Record<string, unknown>);
+    }
+    if (parsed.params && typeof parsed.params === 'object') {
+      Object.assign(req.params, parsed.params as Record<string, string>);
+    }
     next();
   };
 }
