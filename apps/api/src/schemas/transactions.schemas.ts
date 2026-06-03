@@ -76,6 +76,14 @@ export const bulkDeleteTransactionsSchema = z.object({
   }),
 });
 
+export const bulkDeleteCategoriesSchema = z.object({
+  query: z.object({}).passthrough(),
+  params: z.object({}).passthrough(),
+  body: z.object({
+    ids: z.array(z.string().min(1)).min(1),
+  }),
+});
+
 export const transactionSummarySchema = z.object({
   body: z.object({}).passthrough(),
   params: z.object({}).passthrough(),

@@ -9,6 +9,19 @@ function paramId(params: Request['params']): string | null {
   return id || null;
 }
 
+function deleteMessage(result: { mode: 'deleted' | 'deactivated'; usageCount: number }, kind: string) {
+  if (result.mode === 'deleted') return `${kind} category deleted`;
+  return `${kind} category hidden (${result.usageCount} record(s) still reference it)`;
+}
+
+function bulkMessage(result: { deleted: number; deactivated: number; notFound: number }, kind: string) {
+  const parts: string[] = [];
+  if (result.deleted) parts.push(`${result.deleted} deleted`);
+  if (result.deactivated) parts.push(`${result.deactivated} hidden (in use)`);
+  if (result.notFound) parts.push(`${result.notFound} not found`);
+  return parts.length ? `${kind} categories: ${parts.join(', ')}` : `No ${kind} categories processed`;
+}
+
 export class CategoriesController {
   // ─── Income Categories ───────────────────────────────────────────────────────
 
@@ -38,9 +51,15 @@ export class CategoriesController {
   async deleteIncomeCategory(req: Request, res: Response) {
     const id = paramId(req.params);
     if (!id) return res.status(400).json({ success: false, data: null, message: 'Missing id' });
-    const deleted = await service.deleteIncomeCategory(id);
-    if (!deleted) return res.status(404).json({ success: false, data: null, message: 'Income category not found' });
-    return res.json(ok(deleted, 'Income category deactivated'));
+    const result = await service.deleteIncomeCategory(id);
+    if (!result) return res.status(404).json({ success: false, data: null, message: 'Income category not found' });
+    return res.json(ok(result, deleteMessage(result, 'Income')));
+  }
+
+  async bulkDeleteIncomeCategories(req: Request, res: Response) {
+    const { ids } = req.body as { ids: string[] };
+    const result = await service.bulkDeleteIncomeCategories(ids);
+    return res.json(ok(result, bulkMessage(result, 'Income')));
   }
 
   // ─── Expense Categories ──────────────────────────────────────────────────────
@@ -71,8 +90,14 @@ export class CategoriesController {
   async deleteExpenseCategory(req: Request, res: Response) {
     const id = paramId(req.params);
     if (!id) return res.status(400).json({ success: false, data: null, message: 'Missing id' });
-    const deleted = await service.deleteExpenseCategory(id);
-    if (!deleted) return res.status(404).json({ success: false, data: null, message: 'Expense category not found' });
-    return res.json(ok(deleted, 'Expense category deactivated'));
+    const result = await service.deleteExpenseCategory(id);
+    if (!result) return res.status(404).json({ success: false, data: null, message: 'Expense category not found' });
+    return res.json(ok(result, deleteMessage(result, 'Expense')));
+  }
+
+  async bulkDeleteExpenseCategories(req: Request, res: Response) {
+    const { ids } = req.body as { ids: string[] };
+    const result = await service.bulkDeleteExpenseCategories(ids);
+    return res.json(ok(result, bulkMessage(result, 'Expense')));
   }
 }

@@ -13,14 +13,17 @@ import {
   createIncomeCategory,
   updateIncomeCategory,
   deleteIncomeCategory,
+  bulkDeleteIncomeCategories,
   listExpenseCategories,
   createExpenseCategory,
   updateExpenseCategory,
   deleteExpenseCategory,
+  bulkDeleteExpenseCategories,
   type ContributionTypeItem,
   type CategoryItem,
 } from '@/services/finance.service';
 import { getApiErrorMessage } from '@/lib/apiErrors';
+import { BulkSelectionBar } from '@/components/finance/BulkSelectionBar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { TableSkeleton } from '@/components/shared/LoadingSkeleton';
 import { formatCurrency } from '@/lib/formatters';
@@ -269,7 +272,9 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<CategoryItem | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const queryKey = kind === 'income' ? 'income-categories' : 'expense-categories';
+  const kindLabel = kind === 'income' ? 'income' : 'expense';
 
   const { data, isLoading } = useQuery({
     queryKey: [queryKey],
@@ -301,18 +306,45 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => (kind === 'income' ? deleteIncomeCategory(id) : deleteExpenseCategory(id)),
-    onSuccess: (res) => {
+    onSuccess: (res, id) => {
       toast.success(res.message);
       queryClient.invalidateQueries({ queryKey: [queryKey] });
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete category')),
   });
 
+  const bulkDeleteMut = useMutation({
+    mutationFn: (ids: string[]) =>
+      kind === 'income' ? bulkDeleteIncomeCategories(ids) : bulkDeleteExpenseCategories(ids),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: [queryKey] });
+      setSelectedIds([]);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete categories')),
+  });
+
+  const categories = data?.data ?? [];
+  const pageIds = categories.map((c) => c.id);
+  const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => [...new Set([...prev, ...pageIds])]);
+    }
+  }
+
+  function toggleRow(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
   function handleDelete(item: CategoryItem) {
-    const label = kind === 'income' ? 'income' : 'expense';
     if (
       !window.confirm(
-        `Delete "${item.name}"?\n\nExisting ${label} transactions keep their history; the category will be marked inactive.`,
+        `Delete "${item.name}"?\n\nIf unused it will be removed. If linked to ${kindLabel} transactions or budgets, it will be hidden instead.`,
       )
     ) {
       return;
@@ -320,17 +352,35 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
     deleteMut.mutate(item.id);
   }
 
-  const categories = data?.data ?? [];
+  function handleBulkDelete() {
+    if (selectedIds.length === 0) return;
+    if (
+      !window.confirm(
+        `Delete ${selectedIds.length} selected ${kindLabel} categor${selectedIds.length === 1 ? 'y' : 'ies'}?\n\nCategories in use will be hidden; unused ones will be removed.`,
+      )
+    ) {
+      return;
+    }
+    bulkDeleteMut.mutate(selectedIds);
+  }
 
-  if (isLoading) return <TableSkeleton rows={4} cols={4} />;
+  if (isLoading) return <TableSkeleton rows={4} cols={5} />;
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BulkSelectionBar
+          selectedCount={selectedIds.length}
+          onClear={() => setSelectedIds([])}
+          onDelete={handleBulkDelete}
+          deleting={bulkDeleteMut.isPending || deleteMut.isPending}
+          label="category"
+          deleteLabel="Delete selected"
+        />
         <button
           type="button"
           onClick={() => { setEditing(null); setShowForm(true); }}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-400)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-300)]"
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-400)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-300)] ml-auto"
         >
           <Plus className="h-4 w-4" /> Add Category
         </button>
@@ -343,18 +393,34 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--border)] bg-slate-50/50 dark:bg-white/[.02]">
+                <th className="w-10 py-3 px-4">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleSelectAll}
+                    aria-label="Select all categories"
+                    className="rounded"
+                  />
+                </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-slate-500 uppercase">Name</th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-slate-500 uppercase hidden md:table-cell">Description</th>
-                <th className="text-left py-3 px-4 text-xs font-medium text-slate-500 uppercase">Status</th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-slate-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody>
               {categories.map((c) => (
                 <tr key={c.id} className="border-b border-[var(--border)] last:border-0">
+                  <td className="py-3 px-4">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(c.id)}
+                      onChange={() => toggleRow(c.id)}
+                      aria-label={`Select ${c.name}`}
+                      className="rounded"
+                    />
+                  </td>
                   <td className="py-3 px-4 font-medium">{c.name}</td>
                   <td className="py-3 px-4 hidden md:table-cell text-slate-500">{c.description ?? '—'}</td>
-                  <td className="py-3 px-4">{c.isActive ? 'Active' : 'Inactive'}</td>
                   <td className="py-3 px-4 text-right">
                     <div className="inline-flex items-center gap-1 justify-end">
                       <button
@@ -367,7 +433,7 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
                       <button
                         type="button"
                         onClick={() => handleDelete(c)}
-                        disabled={deleteMut.isPending}
+                        disabled={deleteMut.isPending || bulkDeleteMut.isPending}
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" /> Delete

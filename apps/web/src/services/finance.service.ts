@@ -369,7 +369,16 @@ export async function updateIncomeCategory(id: string, body: Record<string, unkn
 }
 
 export async function deleteIncomeCategory(id: string) {
-  const { data } = await api.delete<ApiResponse<CategoryItem>>(`/transactions/income-categories/${id}`);
+  const { data } = await api.delete<
+    ApiResponse<{ mode: 'deleted' | 'deactivated'; usageCount: number }>
+  >(`/transactions/income-categories/${id}`);
+  return data;
+}
+
+export async function bulkDeleteIncomeCategories(ids: string[]) {
+  const { data } = await api.delete<
+    ApiResponse<{ deleted: number; deactivated: number; notFound: number }>
+  >('/transactions/income-categories/bulk', { data: { ids } });
   return data;
 }
 
@@ -384,6 +393,15 @@ export async function updateExpenseCategory(id: string, body: Record<string, unk
 }
 
 export async function deleteExpenseCategory(id: string) {
-  const { data } = await api.delete<ApiResponse<CategoryItem>>(`/transactions/expense-categories/${id}`);
+  const { data } = await api.delete<
+    ApiResponse<{ mode: 'deleted' | 'deactivated'; usageCount: number }>
+  >(`/transactions/expense-categories/${id}`);
+  return data;
+}
+
+export async function bulkDeleteExpenseCategories(ids: string[]) {
+  const { data } = await api.delete<
+    ApiResponse<{ deleted: number; deactivated: number; notFound: number }>
+  >('/transactions/expense-categories/bulk', { data: { ids } });
   return data;
 }

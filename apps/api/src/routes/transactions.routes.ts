@@ -14,6 +14,7 @@ import {
   transactionSummarySchema,
   categoryIdParamSchema,
   bulkDeleteTransactionsSchema,
+  bulkDeleteCategoriesSchema,
   createIncomeCategorySchema,
   updateIncomeCategorySchema,
   createExpenseCategorySchema,
@@ -43,6 +44,13 @@ transactionsRoutes.post(
   (req, res) => catCtrl.createIncomeCategory(req, res),
 );
 
+transactionsRoutes.delete(
+  '/income-categories/bulk',
+  requireRole(...FINANCE_ROLES),
+  validate(bulkDeleteCategoriesSchema),
+  (req, res) => catCtrl.bulkDeleteIncomeCategories(req, res),
+);
+
 transactionsRoutes.put(
   '/income-categories/:id',
   requireRole(...FINANCE_ROLES),
@@ -70,6 +78,13 @@ transactionsRoutes.post(
   requireRole(...FINANCE_ROLES),
   validate(createExpenseCategorySchema),
   (req, res) => catCtrl.createExpenseCategory(req, res),
+);
+
+transactionsRoutes.delete(
+  '/expense-categories/bulk',
+  requireRole(...FINANCE_ROLES),
+  validate(bulkDeleteCategoriesSchema),
+  (req, res) => catCtrl.bulkDeleteExpenseCategories(req, res),
 );
 
 transactionsRoutes.put(
