@@ -5,6 +5,7 @@ import type { AxiosError } from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import { tryRefreshAndRetryRequest, setupActivityRefresh } from '@/services/sessionRefresh';
 import { AuthBootstrap } from '@/components/AuthBootstrap';
 import { InstallAppPrompt } from '@/components/InstallAppPrompt';
 
@@ -34,15 +35,22 @@ export function Providers({ children }: { children: React.ReactNode }) {
     if (installed.current) return;
     installed.current = true;
 
+    const removeActivityRefresh = setupActivityRefresh();
+
     const id = api.interceptors.response.use(
       (response) => response,
-      (error: AxiosError) => {
+      async (error: AxiosError) => {
         const status = error?.response?.status;
         if (status !== 401) return Promise.reject(error);
         if (typeof window === 'undefined') return Promise.reject(error);
 
         const hadSession = Boolean(useAuthStore.getState().accessToken);
         if (!hadSession) return Promise.reject(error);
+
+        const refreshed = await tryRefreshAndRetryRequest(error);
+        if (refreshed && error.config) {
+          return api.request(error.config);
+        }
 
         useAuthStore.getState().clear();
 
@@ -56,6 +64,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     );
 
     return () => {
+      removeActivityRefresh?.();
       api.interceptors.response.eject(id);
       installed.current = false;
     };

@@ -1,7 +1,10 @@
 import type { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
 import { ok } from '../utils/apiResponse.js';
 import { AuthService } from '../services/auth.service.js';
+import { emailService } from '../services/email.service.js';
+import { logger } from '../utils/logger.js';
 import type { AuthedRequest } from '../middleware/auth.middleware.js';
 
 const service = new AuthService();
@@ -14,17 +17,23 @@ function mustGetEnv(name: string): string {
 
 export class AuthController {
   async login(req: Request, res: Response) {
-    const raw = req.body as { email?: string; password?: string; body?: { email?: string; password?: string } };
+    const raw = req.body as {
+      email?: string;
+      password?: string;
+      rememberMe?: boolean;
+      body?: { email?: string; password?: string; rememberMe?: boolean };
+    };
     const nested = raw.body;
     const email = nested?.email ?? raw.email;
     const password = nested?.password ?? raw.password;
+    const rememberMe = nested?.rememberMe ?? raw.rememberMe ?? false;
     if (!email || !password) {
       return res.status(400).json({ success: false, data: null, message: 'Email and password are required' });
     }
-    const result = await service.login(email, password);
+    const result = await service.login(email, password, rememberMe);
     if (!result) return res.status(401).json({ success: false, data: null, message: 'Invalid credentials' });
 
-    res.cookie('refreshToken', result.refreshToken, service.refreshCookieOptions());
+    res.cookie('refreshToken', result.refreshToken, service.refreshCookieOptions(result.rememberMe));
 
     return res.json(
       ok(
@@ -57,12 +66,13 @@ export class AuthController {
     const result = await service.refresh(maybe.id, token);
     if (!result) return res.status(401).json({ success: false, data: null, message: 'Unauthorized' });
 
-    res.cookie('refreshToken', result.refreshToken, service.refreshCookieOptions());
+    res.cookie('refreshToken', result.refreshToken, service.refreshCookieOptions(result.rememberMe));
     return res.json(
       ok(
         {
           accessToken: result.accessToken,
           user: result.user,
+          rememberMe: result.rememberMe,
         },
         'Refreshed',
       ),
@@ -106,9 +116,26 @@ export class AuthController {
 
   async forgotPassword(req: Request, res: Response) {
     const { email } = req.body as { email: string };
-    const token = await service.createPasswordResetToken(email);
+    const reset = await service.createPasswordResetToken(email);
+
+    if (reset) {
+      const baseUrl = env.FRONTEND_URL ?? 'http://localhost:3000';
+      const resetLink = `${baseUrl.replace(/\/$/, '')}/reset-password?token=${reset.token}`;
+      const mail = await emailService.sendPasswordReset(reset.email, resetLink);
+      if (!mail.sent) {
+        logger.warn('Password reset email was not sent', {
+          email: reset.email,
+          reason: 'reason' in mail ? mail.reason : 'unknown',
+        });
+      }
+    }
+
     // Always return OK to avoid account enumeration.
-    return res.json(ok({ requested: true, token: token?.token ?? null }, 'If the account exists, an email will be sent'));
+    const payload: { requested: true; token?: string } = { requested: true };
+    if (env.NODE_ENV !== 'production' && reset?.token) {
+      payload.token = reset.token;
+    }
+    return res.json(ok(payload, 'If the account exists, an email will be sent'));
   }
 
   async resetPassword(req: Request, res: Response) {

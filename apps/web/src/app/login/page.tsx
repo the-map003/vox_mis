@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Music2 } from 'lucide-react';
 import { login } from '@/services/auth.service';
+import { getRememberPreference } from '@/services/sessionRefresh';
 import { useAuthStore } from '@/store/authStore';
 import { getApiErrorMessage } from '@/lib/apiErrors';
 import { toast } from 'sonner';
@@ -33,7 +34,9 @@ function LoginPageInner() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(() =>
+    typeof window !== 'undefined' ? getRememberPreference() : false,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -56,9 +59,9 @@ function LoginPageInner() {
     setLoading(true);
     const normalizedEmail = email.trim().toLowerCase();
     try {
-      const res = await login({ email: normalizedEmail, password });
+      const res = await login({ email: normalizedEmail, password, rememberMe: remember });
       if (!res.success) throw new Error(res.message);
-      setSession(res.data.accessToken, res.data.user);
+      setSession(res.data.accessToken, res.data.user, remember);
       toast.success('Welcome back');
       router.push(target);
     } catch (err) {
@@ -191,7 +194,7 @@ function LoginPageInner() {
                     onChange={(e) => setRemember(e.target.checked)}
                     className="rounded"
                   />
-                  Remember me
+                  Keep me signed in for 30 days
                 </label>
                 <Link href="/forgot-password" className="text-sm text-[var(--accent-500)] hover:underline">
                   Forgot password?

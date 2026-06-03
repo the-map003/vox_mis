@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import type { SystemRole } from '@vox/shared';
 import { getMe } from '@/services/auth.service';
+import { refreshAccessToken, isAccessTokenExpired } from '@/services/sessionRefresh';
 import { useAuthStore } from '@/store/authStore';
 
 /**
@@ -22,8 +23,18 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
     if (!token) return;
     synced.current = true;
 
-    getMe()
-      .then((res) => {
+    const bootstrap = async () => {
+      if (isAccessTokenExpired(token)) {
+        const ok = await refreshAccessToken();
+        if (!ok) {
+          useAuthStore.getState().clear();
+          synced.current = false;
+          return;
+        }
+      }
+
+      try {
+        const res = await getMe();
         if (!res.success || !res.data) return;
         const current = useAuthStore.getState().user;
         if (!current) return;
@@ -35,10 +46,16 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
           memberId: m?.id ?? null,
           memberName: m ? `${m.firstName} ${m.lastName}`.trim() : null,
         });
-      })
-      .catch(() => {
+      } catch {
+        const ok = await refreshAccessToken();
+        if (!ok) {
+          useAuthStore.getState().clear();
+        }
         synced.current = false;
-      });
+      }
+    };
+
+    void bootstrap();
   }, [hydrated]);
 
   if (!hydrated) {

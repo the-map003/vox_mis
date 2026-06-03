@@ -21,8 +21,10 @@ function parseExpirySeconds(expiresIn: string): number {
   return n * mult;
 }
 
+type RefreshPayload = JwtUser & { jti?: string; remember?: boolean };
+
 export class AuthService {
-  async login(email: string, password: string) {
+  async login(email: string, password: string, rememberMe = false) {
     if (typeof email !== 'string' || typeof password !== 'string') return null;
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail || !password) return null;
@@ -40,14 +42,14 @@ export class AuthService {
 
     const jwtUser: JwtUser = { id: user.id, email: user.email, role: user.role as SystemRole };
     const accessToken = this.signAccess(jwtUser);
-    const refreshToken = this.signRefresh(jwtUser);
+    const refreshToken = this.signRefresh(jwtUser, rememberMe);
 
     await prisma.user.update({
       where: { id: user.id },
       data: { refreshToken, lastLoginAt: new Date() },
     });
 
-    return { accessToken, refreshToken, user: jwtUser };
+    return { accessToken, refreshToken, user: jwtUser, rememberMe };
   }
 
   async refresh(userId: string, refreshToken: string) {
@@ -55,15 +57,25 @@ export class AuthService {
     if (!user || !user.isActive) return null;
     if (!user.refreshToken || user.refreshToken !== refreshToken) return null;
 
+    const rememberMe = this.readRememberFromRefreshToken(refreshToken);
     const jwtUser: JwtUser = { id: user.id, email: user.email, role: user.role as SystemRole };
 
-    // rotate refresh token
-    const nextRefresh = this.signRefresh(jwtUser);
+    // Sliding session: new refresh token extends inactivity window from now.
+    const nextRefresh = this.signRefresh(jwtUser, rememberMe);
     const accessToken = this.signAccess(jwtUser);
 
     await prisma.user.update({ where: { id: user.id }, data: { refreshToken: nextRefresh } });
 
-    return { accessToken, refreshToken: nextRefresh, user: jwtUser };
+    return { accessToken, refreshToken: nextRefresh, user: jwtUser, rememberMe };
+  }
+
+  private readRememberFromRefreshToken(refreshToken: string): boolean {
+    try {
+      const decoded = jwt.verify(refreshToken, mustGetEnv('JWT_REFRESH_SECRET')) as RefreshPayload;
+      return Boolean(decoded.remember);
+    } catch {
+      return false;
+    }
   }
 
   async logout(userId: string) {
@@ -133,7 +145,8 @@ export class AuthService {
   }
 
   async createPasswordResetToken(email: string) {
-    const user = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user || !user.isActive) return null;
 
     const token = crypto.randomBytes(24).toString('hex');
@@ -177,24 +190,28 @@ export class AuthService {
     return jwt.sign(user, secret, { expiresIn: exp });
   }
 
-  private signRefresh(user: JwtUser) {
+  private signRefresh(user: JwtUser, rememberMe = false) {
     const secret = mustGetEnv('JWT_REFRESH_SECRET');
-    const expiresIn = mustGetEnv('JWT_REFRESH_EXPIRES_IN');
-    // ensure token iat changes even if called quickly
+    const expiresIn = rememberMe
+      ? mustGetEnv('JWT_REFRESH_REMEMBER_EXPIRES_IN')
+      : mustGetEnv('JWT_REFRESH_EXPIRES_IN');
     const jti = crypto.randomBytes(8).toString('hex');
     const exp = expiresIn as unknown as Exclude<SignOptions['expiresIn'], undefined>;
-    return jwt.sign({ ...user, jti }, secret, { expiresIn: exp });
+    return jwt.sign({ ...user, jti, remember: rememberMe }, secret, { expiresIn: exp });
   }
 
-  refreshCookieOptions() {
-    const maxAgeSec = parseExpirySeconds(mustGetEnv('JWT_REFRESH_EXPIRES_IN'));
-    return {
+  refreshCookieOptions(rememberMe = false) {
+    const base = {
       httpOnly: true,
       sameSite: 'lax' as const,
       secure: process.env.NODE_ENV === 'production',
       path: '/api/v1/auth/refresh',
-      maxAge: maxAgeSec * 1000,
     };
+    // No maxAge → session cookie; cleared when the browser closes.
+    if (!rememberMe) return base;
+
+    const maxAgeSec = parseExpirySeconds(mustGetEnv('JWT_REFRESH_REMEMBER_EXPIRES_IN'));
+    return { ...base, maxAge: maxAgeSec * 1000 };
   }
 }
 

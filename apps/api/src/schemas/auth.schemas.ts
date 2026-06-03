@@ -11,6 +11,7 @@ export const loginSchema = z.object({
   body: z.object({
     email: z.string().email().trim().toLowerCase(),
     password: z.string().min(1),
+    rememberMe: z.boolean().optional().default(false),
   }),
   query: z.object({}).passthrough(),
   params: z.object({}).passthrough(),

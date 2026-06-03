@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express';
+import { env } from '../config/env.js';
 import { ok } from '../utils/apiResponse.js';
 import { SettingsService, type AuditLogFilters } from '../services/settings.service.js';
+import { emailService } from '../services/email.service.js';
+import { logger } from '../utils/logger.js';
 import type { AuthedRequest } from '../middleware/auth.middleware.js';
 
 const service = new SettingsService();
@@ -29,7 +32,22 @@ export class SettingsController {
   async inviteUser(req: Request, res: Response) {
     const { email, role } = req.body as { email: string; role: string };
     const result = await service.inviteUser(email, role as never);
-    return res.status(201).json(ok(result, 'User invited'));
+
+    const loginUrl = `${(env.FRONTEND_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/login`;
+    const mail = await emailService.sendUserInvite(result.user.email, result.tempPassword, loginUrl);
+    if (!mail.sent) {
+      logger.warn('Invite email was not sent', {
+        email: result.user.email,
+        reason: 'reason' in mail ? mail.reason : 'unknown',
+      });
+    }
+
+    const data =
+      env.NODE_ENV === 'production'
+        ? { user: result.user, emailSent: mail.sent }
+        : { user: result.user, tempPassword: result.tempPassword, emailSent: mail.sent };
+
+    return res.status(201).json(ok(data, mail.sent ? 'User invited — email sent' : 'User invited — email not sent (check SMTP)'));
   }
 
   async changeUserRole(req: Request, res: Response) {

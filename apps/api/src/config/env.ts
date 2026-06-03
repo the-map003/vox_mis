@@ -27,7 +27,20 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(1),
   JWT_REFRESH_SECRET: z.string().min(1),
   JWT_EXPIRES_IN: z.string().min(1).default('15m'),
-  JWT_REFRESH_EXPIRES_IN: z.string().min(1).default('7d'),
+  /** Session ends after this long without activity (sliding window on each refresh). */
+  JWT_REFRESH_EXPIRES_IN: z.string().min(1).default('1d'),
+  /** Longer session when user checks "Remember me" on login. */
+  JWT_REFRESH_REMEMBER_EXPIRES_IN: z.string().min(1).default('30d'),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().optional().default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true')
+    .default(false),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);
