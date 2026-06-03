@@ -35,6 +35,20 @@ pnpm db:seed
 pnpm dev
 ```
 
+## Production deploy (web)
+
+After `git pull`, always rebuild the frontend before restarting PM2:
+
+```bash
+cd /var/www/projects/apps/vox_mis
+pnpm build
+pm2 restart vox-mis-api vox-mis-web
+```
+
+If users see `ChunkLoadError` or `400` on `/_next/static/chunks/...`, the browser is loading an old build. They should hard-refresh (Ctrl+Shift+R) once; the app also auto-reloads once when this happens.
+
+**Nginx:** ensure `/_next/static/` is proxied to the Next.js port (1006) without blocking URLs that contain parentheses, e.g. chunks under `app/(dashboard)/`.
+
 ## URLs
 
 - Frontend: `http://localhost:3000`

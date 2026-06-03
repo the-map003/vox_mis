@@ -3,6 +3,7 @@ import { ThemeProvider } from 'next-themes';
 import { DM_Sans, Cormorant_Garamond, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
+import { ChunkLoadRecovery } from '@/components/ChunkLoadRecovery';
 import { Providers } from '@/components/Providers';
 
 const display = Cormorant_Garamond({
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className={`${display.variable} ${body.variable} ${mono.variable} font-body antialiased`}>
         <Providers>
+          <ChunkLoadRecovery />
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
             {children}
             <Toaster richColors />
