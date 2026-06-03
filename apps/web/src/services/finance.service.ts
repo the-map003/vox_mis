@@ -228,6 +228,13 @@ export async function updateContributionType(id: string, body: Record<string, un
   return data;
 }
 
+export async function deleteContributionType(id: string) {
+  const { data } = await api.delete<
+    ApiResponse<{ mode: 'deleted' | 'deactivated'; usageCount: number; item: ContributionTypeItem }>
+  >(`/settings/contribution-types/${id}`);
+  return data;
+}
+
 // ─── Transactions ───────────────────────────────────────────────────────────────
 
 export async function listTransactions(params: TransactionListParams) {

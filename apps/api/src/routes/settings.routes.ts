@@ -11,6 +11,7 @@ import {
   listAuditLogsSchema,
   createContributionTypeSchema,
   updateContributionTypeSchema,
+  contributionTypeIdParamSchema,
 } from '../schemas/settings.schemas.js';
 
 const controller = new SettingsController();
@@ -81,6 +82,12 @@ settingsRoutes.put(
   requireRole(SystemRole.SUPER_ADMIN, SystemRole.CHOIR_PRESIDENT, SystemRole.TREASURER),
   validate(updateContributionTypeSchema),
   (req, res) => controller.updateContributionType(req, res),
+);
+settingsRoutes.delete(
+  '/contribution-types/:id',
+  requireRole(SystemRole.SUPER_ADMIN, SystemRole.CHOIR_PRESIDENT, SystemRole.TREASURER),
+  validate(contributionTypeIdParamSchema),
+  (req, res) => controller.deleteContributionType(req, res),
 );
 
 // Financial categories (read-only via settings)

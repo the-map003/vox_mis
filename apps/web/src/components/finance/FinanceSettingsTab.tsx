@@ -2,21 +2,25 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   listContributionTypes,
   createContributionType,
   updateContributionType,
+  deleteContributionType,
   listIncomeCategories,
   createIncomeCategory,
   updateIncomeCategory,
+  deleteIncomeCategory,
   listExpenseCategories,
   createExpenseCategory,
   updateExpenseCategory,
+  deleteExpenseCategory,
   type ContributionTypeItem,
   type CategoryItem,
 } from '@/services/finance.service';
+import { getApiErrorMessage } from '@/lib/apiErrors';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { TableSkeleton } from '@/components/shared/LoadingSkeleton';
 import { formatCurrency } from '@/lib/formatters';
@@ -95,6 +99,26 @@ function ContributionTypesPanel() {
     onError: () => toast.error('Failed to update contribution type'),
   });
 
+  const deleteMut = useMutation({
+    mutationFn: deleteContributionType,
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: ['contribution-types'] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete contribution type')),
+  });
+
+  function handleDelete(item: ContributionTypeItem) {
+    if (
+      !window.confirm(
+        `Delete "${item.name}"?\n\nIf contributions already use this type, it will be deactivated instead of removed.`,
+      )
+    ) {
+      return;
+    }
+    deleteMut.mutate(item.id);
+  }
+
   const types = data?.data ?? [];
 
   if (isLoading) return <TableSkeleton rows={4} cols={5} />;
@@ -133,13 +157,23 @@ function ContributionTypesPanel() {
                   <td className="py-3 px-4 hidden md:table-cell">{t.isRecurring ? 'Yes' : 'No'}</td>
                   <td className="py-3 px-4">{t.isActive ? 'Active' : 'Inactive'}</td>
                   <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => { setEditing(t); setShowForm(true); }}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-white/5"
-                    >
-                      <Pencil className="h-3.5 w-3.5" /> Edit
-                    </button>
+                    <div className="inline-flex items-center gap-1 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => { setEditing(t); setShowForm(true); }}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-white/5"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(t)}
+                        disabled={deleteMut.isPending}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -265,6 +299,27 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
     onError: () => toast.error('Failed to update category'),
   });
 
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => (kind === 'income' ? deleteIncomeCategory(id) : deleteExpenseCategory(id)),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete category')),
+  });
+
+  function handleDelete(item: CategoryItem) {
+    const label = kind === 'income' ? 'income' : 'expense';
+    if (
+      !window.confirm(
+        `Delete "${item.name}"?\n\nExisting ${label} transactions keep their history; the category will be marked inactive.`,
+      )
+    ) {
+      return;
+    }
+    deleteMut.mutate(item.id);
+  }
+
   const categories = data?.data ?? [];
 
   if (isLoading) return <TableSkeleton rows={4} cols={4} />;
@@ -301,13 +356,23 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
                   <td className="py-3 px-4 hidden md:table-cell text-slate-500">{c.description ?? '—'}</td>
                   <td className="py-3 px-4">{c.isActive ? 'Active' : 'Inactive'}</td>
                   <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => { setEditing(c); setShowForm(true); }}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-white/5"
-                    >
-                      <Pencil className="h-3.5 w-3.5" /> Edit
-                    </button>
+                    <div className="inline-flex items-center gap-1 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => { setEditing(c); setShowForm(true); }}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-white/5"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(c)}
+                        disabled={deleteMut.isPending}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

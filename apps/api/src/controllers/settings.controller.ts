@@ -96,6 +96,18 @@ export class SettingsController {
     return res.json(ok(ct, 'Contribution type updated'));
   }
 
+  async deleteContributionType(req: Request, res: Response) {
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    if (!id) return res.status(400).json({ success: false, data: null, message: 'Missing id' });
+    const result = await service.deleteContributionType(id);
+    if (!result) return res.status(404).json({ success: false, data: null, message: 'Contribution type not found' });
+    const message =
+      result.mode === 'deleted'
+        ? 'Contribution type deleted'
+        : `Contribution type deactivated (${result.usageCount} contribution(s) use it)`;
+    return res.json(ok(result, message));
+  }
+
   async listIncomeCategories(_req: Request, res: Response) {
     const cats = await service.listIncomeCategories();
     return res.json(ok(cats, 'Income categories'));

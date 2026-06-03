@@ -185,6 +185,23 @@ export class SettingsService {
     return prisma.contributionType.update({ where: { id }, data: update });
   }
 
+  async deleteContributionType(id: string) {
+    const existing = await prisma.contributionType.findUnique({ where: { id } });
+    if (!existing) return null;
+
+    const usageCount = await prisma.contribution.count({ where: { contributionTypeId: id } });
+    if (usageCount > 0) {
+      const item = await prisma.contributionType.update({
+        where: { id },
+        data: { isActive: false },
+      });
+      return { mode: 'deactivated' as const, usageCount, item };
+    }
+
+    await prisma.contributionType.delete({ where: { id } });
+    return { mode: 'deleted' as const, usageCount: 0, item: existing };
+  }
+
   async listIncomeCategories() {
     return prisma.incomeCategory.findMany({ orderBy: { name: 'asc' } });
   }
