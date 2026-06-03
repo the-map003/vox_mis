@@ -2,14 +2,9 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { SignOptions } from 'jsonwebtoken';
+import { env } from '../config/env.js';
 import { prisma } from '../config/database.js';
 import { SystemRole, type JwtUser } from '@vox/shared';
-
-function mustGetEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`${name} is not set`);
-  return v;
-}
 
 function parseExpirySeconds(expiresIn: string): number {
   // Supports: 15m, 7d, 3600s
@@ -71,7 +66,7 @@ export class AuthService {
 
   private readRememberFromRefreshToken(refreshToken: string): boolean {
     try {
-      const decoded = jwt.verify(refreshToken, mustGetEnv('JWT_REFRESH_SECRET')) as RefreshPayload;
+      const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as RefreshPayload;
       return Boolean(decoded.remember);
     } catch {
       return false;
@@ -184,33 +179,28 @@ export class AuthService {
   }
 
   private signAccess(user: JwtUser) {
-    const secret = mustGetEnv('JWT_SECRET');
-    const expiresIn = mustGetEnv('JWT_EXPIRES_IN');
-    const exp = expiresIn as unknown as Exclude<SignOptions['expiresIn'], undefined>;
-    return jwt.sign(user, secret, { expiresIn: exp });
+    const exp = env.JWT_EXPIRES_IN as unknown as Exclude<SignOptions['expiresIn'], undefined>;
+    return jwt.sign(user, env.JWT_SECRET, { expiresIn: exp });
   }
 
   private signRefresh(user: JwtUser, rememberMe = false) {
-    const secret = mustGetEnv('JWT_REFRESH_SECRET');
-    const expiresIn = rememberMe
-      ? mustGetEnv('JWT_REFRESH_REMEMBER_EXPIRES_IN')
-      : mustGetEnv('JWT_REFRESH_EXPIRES_IN');
+    const expiresIn = rememberMe ? env.JWT_REFRESH_REMEMBER_EXPIRES_IN : env.JWT_REFRESH_EXPIRES_IN;
     const jti = crypto.randomBytes(8).toString('hex');
     const exp = expiresIn as unknown as Exclude<SignOptions['expiresIn'], undefined>;
-    return jwt.sign({ ...user, jti, remember: rememberMe }, secret, { expiresIn: exp });
+    return jwt.sign({ ...user, jti, remember: rememberMe }, env.JWT_REFRESH_SECRET, { expiresIn: exp });
   }
 
   refreshCookieOptions(rememberMe = false) {
     const base = {
       httpOnly: true,
       sameSite: 'lax' as const,
-      secure: process.env.NODE_ENV === 'production',
+      secure: env.NODE_ENV === 'production',
       path: '/api/v1/auth/refresh',
     };
     // No maxAge → session cookie; cleared when the browser closes.
     if (!rememberMe) return base;
 
-    const maxAgeSec = parseExpirySeconds(mustGetEnv('JWT_REFRESH_REMEMBER_EXPIRES_IN'));
+    const maxAgeSec = parseExpirySeconds(env.JWT_REFRESH_REMEMBER_EXPIRES_IN);
     return { ...base, maxAge: maxAgeSec * 1000 };
   }
 }

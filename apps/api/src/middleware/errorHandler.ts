@@ -60,8 +60,10 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     }
   }
 
+  const message = err instanceof Error ? err.message : String(err);
   logger.error('Unhandled error', {
     err,
+    message,
     method: req.method,
     path: req.path,
   });
