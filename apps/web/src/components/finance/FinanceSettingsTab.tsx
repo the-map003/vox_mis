@@ -375,6 +375,7 @@ function CategoryPanel({ kind }: { kind: 'income' | 'expense' }) {
           onDelete={handleBulkDelete}
           deleting={bulkDeleteMut.isPending || deleteMut.isPending}
           label="category"
+          pluralLabel="categories"
           deleteLabel="Delete selected"
         />
         <button

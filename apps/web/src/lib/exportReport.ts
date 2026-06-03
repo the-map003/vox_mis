@@ -2,6 +2,13 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { formatCurrency, formatDate, formatDateTime, formatPercent } from '@/lib/formatters';
+import {
+  MEMBER_PDF_HEAD,
+  memberPdfRow,
+  memberTableRow,
+  sortMembersForExport,
+  voicePartLabel,
+} from '@/lib/memberReport';
 import type {
   AttendanceReport,
   BudgetPerformance,
@@ -269,13 +276,26 @@ function buildExcelWorkbook(input: ReportExportInput): XLSX.WorkBook {
       appendJsonSheet(
         wb,
         'By Voice Part',
-        (d.byVoicePart ?? []).map((v) => ({ 'Voice part': formatEnumLabel(v.voicePart), Count: v.count })),
+        (d.byVoicePart ?? []).map((v) => ({ 'Voice part': voicePartLabel(v.voicePart), Count: v.count })),
       );
       appendJsonSheet(
         wb,
         'By Department',
         (d.byDepartment ?? []).map((dep) => ({ Department: dep.department, Count: dep.count })),
       );
+      const sortedAll = sortMembersForExport(d.allMembers ?? []);
+      appendJsonSheet(
+        wb,
+        'All Members',
+        sortedAll.map((m, i) => memberTableRow(m, i, m.voicePart)),
+      );
+      for (const group of d.membersByVoicePart ?? []) {
+        appendJsonSheet(
+          wb,
+          voicePartLabel(group.voicePart),
+          group.members.map((m, i) => memberTableRow(m, i)),
+        );
+      }
       break;
     }
     case 'budget-performance': {
@@ -465,15 +485,22 @@ function buildPdfTables(input: ReportExportInput): { summary: [string, string][]
         body: (d.byStatus ?? []).map((s) => [formatEnumLabel(s.status), s.count]),
       });
       tables.push({
-        title: 'By voice part',
+        title: 'By voice part (counts)',
         head: ['Voice part', 'Count'],
-        body: (d.byVoicePart ?? []).map((v) => [formatEnumLabel(v.voicePart), v.count]),
+        body: (d.byVoicePart ?? []).map((v) => [voicePartLabel(v.voicePart), v.count]),
       });
       tables.push({
         title: 'By department',
         head: ['Department', 'Count'],
         body: (d.byDepartment ?? []).map((dep) => [dep.department, dep.count]),
       });
+      for (const group of d.membersByVoicePart ?? []) {
+        tables.push({
+          title: `${voicePartLabel(group.voicePart)} (${group.count})`,
+          head: MEMBER_PDF_HEAD,
+          body: group.members.map((m, i) => memberPdfRow(m, i)),
+        });
+      }
       break;
     }
     case 'budget-performance': {

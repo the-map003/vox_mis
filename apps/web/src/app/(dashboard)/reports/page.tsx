@@ -37,6 +37,8 @@ import {
 } from '@/services/reports.service';
 import { PeriodTablesPanel } from '@/components/reports/PeriodTablesPanel';
 import { exportReport } from '@/lib/exportReport';
+import { formatMemberStatus, memberFullName, voicePartLabel } from '@/lib/memberReport';
+import type { MemberReportVoiceGroup } from '@/services/reports.service';
 import { getPresetDateRange, type ReportPeriodPreset } from '@/lib/reportPeriods';
 import type {
   FinancialSummary,
@@ -88,7 +90,7 @@ const reportCards: Array<{
   {
     key: 'members',
     title: 'Membership Report',
-    description: 'Member stats by status, voice part, department',
+    description: 'Member roster by voice part, status, and department',
     icon: <Users className="h-6 w-6" />,
   },
   {
@@ -688,6 +690,8 @@ function AttendanceReportView({ data }: { data: AttendanceReport }) {
 
 /* ─── Member Report ─── */
 function MemberReportView({ data }: { data: MemberReport }) {
+  const groups = data.membersByVoicePart ?? [];
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -699,6 +703,56 @@ function MemberReportView({ data }: { data: MemberReport }) {
         <StatTable title="By Status" items={data.byStatus?.map((s) => ({ label: s.status, value: s.count }))} />
         <StatTable title="By Voice Part" items={data.byVoicePart?.map((v) => ({ label: v.voicePart, value: v.count }))} />
         <StatTable title="By Department" items={data.byDepartment?.map((d) => ({ label: d.department, value: d.count }))} />
+      </div>
+
+      {groups.length > 0 ? (
+        <div className="space-y-6">
+          <h3 className="font-semibold text-lg">Members by voice part</h3>
+          {groups.map((group) => (
+            <MemberVoicePartTable key={group.voicePart} group={group} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState title="No members" description="No member records found." />
+      )}
+    </div>
+  );
+}
+
+function MemberVoicePartTable({ group }: { group: MemberReportVoiceGroup }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--border)] bg-slate-50/50 dark:bg-white/[.02]">
+        <h4 className="font-semibold">
+          {voicePartLabel(group.voicePart)}{' '}
+          <span className="text-slate-500 font-normal">({group.count})</span>
+        </h4>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-[var(--border)]">
+              <th className="text-left py-2.5 px-4 text-xs font-medium text-slate-500 uppercase w-10">#</th>
+              <th className="text-left py-2.5 px-4 text-xs font-medium text-slate-500 uppercase">Member #</th>
+              <th className="text-left py-2.5 px-4 text-xs font-medium text-slate-500 uppercase">Name</th>
+              <th className="text-left py-2.5 px-4 text-xs font-medium text-slate-500 uppercase">Status</th>
+              <th className="text-left py-2.5 px-4 text-xs font-medium text-slate-500 uppercase hidden md:table-cell">Department</th>
+              <th className="text-left py-2.5 px-4 text-xs font-medium text-slate-500 uppercase hidden lg:table-cell">Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.members.map((m, idx) => (
+              <tr key={m.memberNumber} className="border-b border-[var(--border)] last:border-0">
+                <td className="py-2.5 px-4 text-slate-500">{idx + 1}</td>
+                <td className="py-2.5 px-4 font-mono text-xs">{m.memberNumber}</td>
+                <td className="py-2.5 px-4 font-medium">{memberFullName(m)}</td>
+                <td className="py-2.5 px-4">{formatMemberStatus(m.status)}</td>
+                <td className="py-2.5 px-4 hidden md:table-cell text-slate-500">{m.department ?? '—'}</td>
+                <td className="py-2.5 px-4 hidden lg:table-cell text-slate-500">{m.phone ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

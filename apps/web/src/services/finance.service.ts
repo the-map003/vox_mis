@@ -376,9 +376,9 @@ export async function deleteIncomeCategory(id: string) {
 }
 
 export async function bulkDeleteIncomeCategories(ids: string[]) {
-  const { data } = await api.delete<
+  const { data } = await api.post<
     ApiResponse<{ deleted: number; deactivated: number; notFound: number }>
-  >('/transactions/income-categories/bulk', { data: { ids } });
+  >('/transactions/income-categories/bulk-delete', { ids });
   return data;
 }
 
@@ -400,8 +400,8 @@ export async function deleteExpenseCategory(id: string) {
 }
 
 export async function bulkDeleteExpenseCategories(ids: string[]) {
-  const { data } = await api.delete<
+  const { data } = await api.post<
     ApiResponse<{ deleted: number; deactivated: number; notFound: number }>
-  >('/transactions/expense-categories/bulk', { data: { ids } });
+  >('/transactions/expense-categories/bulk-delete', { ids });
   return data;
 }

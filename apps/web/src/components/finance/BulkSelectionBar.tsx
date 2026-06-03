@@ -8,6 +8,8 @@ type BulkSelectionBarProps = {
   onDelete: () => void;
   deleting?: boolean;
   label?: string;
+  /** Plural form when count !== 1 (default: label + "s") */
+  pluralLabel?: string;
   deleteLabel?: string;
   onPermanentDelete?: () => void;
   permanentDeleting?: boolean;
@@ -20,6 +22,7 @@ export function BulkSelectionBar({
   onDelete,
   deleting,
   label = 'row',
+  pluralLabel,
   deleteLabel = 'Delete selected',
   onPermanentDelete,
   permanentDeleting,
@@ -27,7 +30,7 @@ export function BulkSelectionBar({
 }: BulkSelectionBarProps) {
   if (selectedCount === 0) return null;
 
-  const plural = selectedCount === 1 ? label : `${label}s`;
+  const plural = selectedCount === 1 ? label : (pluralLabel ?? `${label}s`);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent-400)]/30 bg-[var(--accent-400)]/5 px-4 py-3">

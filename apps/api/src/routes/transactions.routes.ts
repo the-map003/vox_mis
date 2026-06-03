@@ -50,6 +50,12 @@ transactionsRoutes.delete(
   validate(bulkDeleteCategoriesSchema),
   (req, res) => catCtrl.bulkDeleteIncomeCategories(req, res),
 );
+transactionsRoutes.post(
+  '/income-categories/bulk-delete',
+  requireRole(...FINANCE_ROLES),
+  validate(bulkDeleteCategoriesSchema),
+  (req, res) => catCtrl.bulkDeleteIncomeCategories(req, res),
+);
 
 transactionsRoutes.put(
   '/income-categories/:id',
@@ -82,6 +88,12 @@ transactionsRoutes.post(
 
 transactionsRoutes.delete(
   '/expense-categories/bulk',
+  requireRole(...FINANCE_ROLES),
+  validate(bulkDeleteCategoriesSchema),
+  (req, res) => catCtrl.bulkDeleteExpenseCategories(req, res),
+);
+transactionsRoutes.post(
+  '/expense-categories/bulk-delete',
   requireRole(...FINANCE_ROLES),
   validate(bulkDeleteCategoriesSchema),
   (req, res) => catCtrl.bulkDeleteExpenseCategories(req, res),

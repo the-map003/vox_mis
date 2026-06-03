@@ -60,12 +60,31 @@ export type AttendanceReport = {
   period: { startDate: string; endDate: string };
 };
 
+export type MemberReportListItem = {
+  memberNumber: string;
+  firstName: string;
+  lastName: string;
+  voicePart: string;
+  status: string;
+  phone: string | null;
+  email: string | null;
+  department: string | null;
+};
+
+export type MemberReportVoiceGroup = {
+  voicePart: string;
+  count: number;
+  members: MemberReportListItem[];
+};
+
 export type MemberReport = {
   byStatus: Array<{ status: string; count: number }>;
   byVoicePart: Array<{ voicePart: string; count: number }>;
   byDepartment: Array<{ department: string; count: number }>;
   totalMembers: number;
   newThisMonth: number;
+  membersByVoicePart: MemberReportVoiceGroup[];
+  allMembers: MemberReportListItem[];
 };
 
 export type BudgetPerformance = {
@@ -179,12 +198,16 @@ function normalizeAttendanceReport(raw: Record<string, unknown>): AttendanceRepo
 
 function normalizeMemberReport(raw: Record<string, unknown>): MemberReport {
   const byDepartment = (raw.byDepartment ?? []) as Array<{ departmentName: string; count: number }>;
+  const membersByVoicePart = (raw.membersByVoicePart ?? []) as MemberReportVoiceGroup[];
+  const allMembers = (raw.allMembers ?? []) as MemberReportListItem[];
   return {
     totalMembers: Number(raw.totalMembers ?? 0),
     newThisMonth: Number(raw.newThisMonth ?? 0),
     byStatus: (raw.byStatus as MemberReport['byStatus']) ?? [],
     byVoicePart: (raw.byVoicePart as MemberReport['byVoicePart']) ?? [],
     byDepartment: byDepartment.map((d) => ({ department: d.departmentName, count: d.count })),
+    membersByVoicePart,
+    allMembers,
   };
 }
 

@@ -385,11 +385,26 @@ export class ReportsService {
   }
 
   async getMemberReport() {
-    const [byStatus, byVoicePart, byDepartment, totalMembers] = await Promise.all([
+    const voicePartOrder = ['SOPRANO', 'MEZZO_SOPRANO', 'ALTO', 'TENOR', 'BARITONE', 'BASS', 'UNASSIGNED'] as const;
+
+    const [byStatus, byVoicePart, byDepartment, totalMembers, membersRaw] = await Promise.all([
       prisma.member.groupBy({ by: ['status'], _count: { _all: true } }),
       prisma.member.groupBy({ by: ['voicePart'], _count: { _all: true } }),
       prisma.member.groupBy({ by: ['departmentId'], _count: { _all: true } }),
       prisma.member.count(),
+      prisma.member.findMany({
+        select: {
+          memberNumber: true,
+          firstName: true,
+          lastName: true,
+          voicePart: true,
+          status: true,
+          phone: true,
+          email: true,
+          department: { select: { name: true } },
+        },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      }),
     ]);
 
     const departmentIds = byDepartment.map((d) => d.departmentId).filter(Boolean) as string[];
@@ -418,6 +433,47 @@ export class ReportsService {
       monthlyNew.push({ month: label, count });
     }
 
+    type MemberListItem = {
+      memberNumber: string;
+      firstName: string;
+      lastName: string;
+      voicePart: string;
+      status: string;
+      phone: string | null;
+      email: string | null;
+      department: string | null;
+    };
+
+    const mapMember = (m: (typeof membersRaw)[number]): MemberListItem => ({
+      memberNumber: m.memberNumber,
+      firstName: m.firstName,
+      lastName: m.lastName,
+      voicePart: m.voicePart ?? 'UNASSIGNED',
+      status: m.status,
+      phone: m.phone,
+      email: m.email,
+      department: m.department?.name ?? null,
+    });
+
+    const byVoiceMap = new Map<string, MemberListItem[]>();
+    for (const m of membersRaw) {
+      const key = m.voicePart ?? 'UNASSIGNED';
+      const row = mapMember(m);
+      const list = byVoiceMap.get(key) ?? [];
+      list.push(row);
+      byVoiceMap.set(key, list);
+    }
+
+    const membersByVoicePart = voicePartOrder
+      .filter((vp) => byVoiceMap.has(vp))
+      .map((voicePart) => ({
+        voicePart,
+        count: byVoiceMap.get(voicePart)!.length,
+        members: byVoiceMap.get(voicePart)!,
+      }));
+
+    const allMembers = voicePartOrder.flatMap((vp) => byVoiceMap.get(vp) ?? []);
+
     return {
       totalMembers,
       newThisMonth,
@@ -429,6 +485,8 @@ export class ReportsService {
         count: d._count._all,
       })),
       newMembersPerMonth: monthlyNew,
+      membersByVoicePart,
+      allMembers,
     };
   }
 
