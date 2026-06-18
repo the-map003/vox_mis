@@ -85,6 +85,11 @@ enum DocumentCategory {
   OTHER
 }
 
+enum ChoirSuggestionType {
+  SUGGESTION
+  RULE
+}
+
 // ─── MODELS ─────────────────────────────────────────────────────────────────
 
 model User {
@@ -410,5 +415,15 @@ model AuditLog {
   @@index([userId])
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+model ChoirSuggestion {
+  id        String              @id @default(cuid())
+  type      ChoirSuggestionType
+  content   String
+  createdAt DateTime            @default(now())
+
+  @@index([createdAt])
+  @@index([type])
 }
 

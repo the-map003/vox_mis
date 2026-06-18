@@ -28,3 +28,15 @@ export enum SystemRole {
   MEMBER = 'MEMBER',
 }
 
+export enum ChoirSuggestionType {
+  SUGGESTION = 'SUGGESTION',
+  RULE = 'RULE',
+}
+
+export type ChoirSuggestion = {
+  id: string;
+  type: ChoirSuggestionType;
+  content: string;
+  createdAt: string;
+};
+

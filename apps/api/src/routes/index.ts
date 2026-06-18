@@ -11,6 +11,7 @@ import { documentsRoutes } from './documents.routes.js';
 import { notificationsRoutes } from './notifications.routes.js';
 import { settingsRoutes } from './settings.routes.js';
 import { reportsRoutes } from './reports.routes.js';
+import { suggestionsRoutes } from './suggestions.routes.js';
 
 export const routes = Router();
 
@@ -33,3 +34,4 @@ routes.use('/documents', documentsRoutes);
 routes.use('/notifications', notificationsRoutes);
 routes.use('/settings', settingsRoutes);
 routes.use('/reports', reportsRoutes);
+routes.use('/suggestions', suggestionsRoutes);

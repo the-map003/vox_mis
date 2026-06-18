@@ -456,3 +456,22 @@ ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY
 -- AddForeignKey
 ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- CreateEnum
+CREATE TYPE "ChoirSuggestionType" AS ENUM ('SUGGESTION', 'RULE');
+
+-- CreateTable
+CREATE TABLE "ChoirSuggestion" (
+    "id" TEXT NOT NULL,
+    "type" "ChoirSuggestionType" NOT NULL,
+    "content" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ChoirSuggestion_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "ChoirSuggestion_createdAt_idx" ON "ChoirSuggestion"("createdAt");
+
+-- CreateIndex
+CREATE INDEX "ChoirSuggestion_type_idx" ON "ChoirSuggestion"("type");
+
