@@ -1,5 +1,5 @@
 import { prisma } from '../config/database.js';
-import type { ChoirSuggestionType } from '@prisma/client';
+import type { ChoirSuggestionType } from '@vox/shared';
 
 export type SuggestionListFilters = {
   page: number;

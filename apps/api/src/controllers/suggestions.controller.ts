@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { ok } from '../utils/apiResponse.js';
 import { SuggestionsService } from '../services/suggestions.service.js';
-import type { ChoirSuggestionType } from '@prisma/client';
+import type { ChoirSuggestionType } from '@vox/shared';
 
 const service = new SuggestionsService();
 
