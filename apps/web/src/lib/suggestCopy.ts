@@ -14,6 +14,15 @@ export const suggestCopy = {
     en: 'What would you like to submit?',
     rw: 'Ushaka gutanga iki?',
   },
+  seeOthers: {
+    en: 'See other submissions!',
+    rw: 'Reba abandi ibitekerezo batanze',
+  },
+  filter: {
+    all: { en: 'All', rw: 'Byose' },
+    suggestions: { en: 'Suggestions', rw: 'Inama' },
+    rules: { en: 'Rules', rw: 'Amategeko' },
+  },
   suggestion: {
     label: { en: 'Suggestion', rw: 'Inama Wagira Chorale' },
     description: {
@@ -57,6 +66,7 @@ export const suggestCopy = {
     rw: 'Ibyatanzwe n\'abandi',
   },
   table: {
+    number: { en: '#', rw: 'N°' },
     type: { en: 'Type', rw: 'Ubwoko' },
     submission: { en: 'Submission', rw: 'Ibyatanzwe' },
     submitted: { en: 'Submitted', rw: 'Itariki' },
@@ -70,6 +80,10 @@ export const suggestCopy = {
   empty: {
     en: 'No submissions yet. Be the first to share an idea.',
     rw: 'Nta cyatanzwe. Ba uwambere usangiza igitekerezo.',
+  },
+  emptyFilter: {
+    en: 'No submissions match this filter.',
+    rw: 'Nta cyatanzwe gihuye n\'uyu mugaragaro.',
   },
   toast: {
     success: {

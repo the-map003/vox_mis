@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Check, Lightbulb, ScrollText } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Lightbulb, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import { ChoirSuggestionType, type ChoirSuggestion } from '@vox/shared';
 import { listSuggestions, submitSuggestion } from '@/services/suggestions.service';
@@ -55,6 +55,17 @@ const TYPE_OPTIONS = [
   },
 ] as const;
 
+type SubmissionFilter = 'ALL' | ChoirSuggestionType;
+
+const FILTER_OPTIONS: Array<{
+  value: SubmissionFilter;
+  label: { en: string; rw: string };
+}> = [
+  { value: 'ALL', label: t.filter.all },
+  { value: ChoirSuggestionType.SUGGESTION, label: t.filter.suggestions },
+  { value: ChoirSuggestionType.RULE, label: t.filter.rules },
+];
+
 function TypeBadge({ type }: { type: ChoirSuggestionType }) {
   const isRule = type === ChoirSuggestionType.RULE;
   return (
@@ -72,12 +83,17 @@ function TypeBadge({ type }: { type: ChoirSuggestionType }) {
   );
 }
 
-function SuggestionCard({ item }: { item: ChoirSuggestion }) {
+function SuggestionCard({ item, index }: { item: ChoirSuggestion; index: number }) {
   return (
     <article className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm active:scale-[0.99] transition-transform touch-manipulation">
-      <div className="flex items-start justify-between gap-3 mb-2">
-        <TypeBadge type={item.type} />
-        <time className="text-xs text-slate-400 shrink-0 pt-0.5">{formatDateTime(item.createdAt)}</time>
+      <div className="flex items-start gap-3 mb-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-500">
+          {index}
+        </span>
+        <div className="min-w-0 flex-1 flex items-start justify-between gap-3">
+          <TypeBadge type={item.type} />
+          <time className="text-xs text-slate-400 shrink-0 pt-0.5">{formatDateTime(item.createdAt)}</time>
+        </div>
       </div>
       <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
         {item.content}
@@ -110,6 +126,7 @@ export default function SuggestPage() {
   const submissionsRef = useRef<HTMLElement>(null);
   const [type, setType] = useState<ChoirSuggestionType>(ChoirSuggestionType.SUGGESTION);
   const [content, setContent] = useState('');
+  const [submissionFilter, setSubmissionFilter] = useState<SubmissionFilter>('ALL');
 
   const { data, isLoading } = useQuery({
     queryKey: ['suggestions'],
@@ -143,6 +160,14 @@ export default function SuggestPage() {
   }
 
   const suggestions = data?.data ?? [];
+  const filteredSuggestions = suggestions.filter((item) =>
+    submissionFilter === 'ALL' ? true : item.type === submissionFilter,
+  );
+
+  function scrollToSubmissions() {
+    submissionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   const canSubmit = content.trim().length >= 10 && !mutation.isPending;
 
   function SubmitButton({ className }: { className?: string }) {
@@ -241,13 +266,31 @@ export default function SuggestPage() {
         >
           <form className="space-y-5 sm:space-y-6" onSubmit={onSubmit}>
             <fieldset>
-              <legend className="text-sm sm:text-base font-medium text-slate-700 dark:text-slate-300 mb-3">
-                <BilingualText
-                  en={t.whatToSubmit.en}
-                  rw={t.whatToSubmit.rw}
-                  rwClassName="text-slate-500 dark:text-slate-400 font-normal"
-                />
-              </legend>
+              <div className="flex items-start justify-between gap-2 sm:gap-3 mb-3">
+                <legend className="text-sm sm:text-base font-medium text-slate-700 dark:text-slate-300 min-w-0 flex-1">
+                  <BilingualText
+                    en={t.whatToSubmit.en}
+                    rw={t.whatToSubmit.rw}
+                    rwClassName="text-slate-500 dark:text-slate-400 font-normal"
+                  />
+                </legend>
+                <button
+                  type="button"
+                  onClick={scrollToSubmissions}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--accent-400)]/40',
+                    'bg-[var(--accent-400)]/5 px-2.5 py-2 sm:px-3 text-[11px] sm:text-xs font-medium text-[var(--accent-500)]',
+                    'transition-all touch-manipulation hover:bg-[var(--accent-400)]/10 active:scale-[0.97]',
+                  )}
+                >
+                  <BilingualText
+                    en={t.seeOthers.en}
+                    rw={t.seeOthers.rw}
+                    rwClassName="text-[var(--accent-500)]/75 font-normal"
+                  />
+                  <ChevronDown className="h-4 w-4 shrink-0" />
+                </button>
+              </div>
 
               {/* Mobile: compact segmented control */}
               <div className="grid grid-cols-2 gap-2 sm:hidden">
@@ -357,13 +400,42 @@ export default function SuggestPage() {
         </motion.div>
 
         <section ref={submissionsRef} className="mt-8 sm:mt-10 scroll-mt-20">
-          <h2 className="font-display text-xl sm:text-2xl mb-4">
-            <BilingualText
-              en={t.communitySubmissions.en}
-              rw={t.communitySubmissions.rw}
-              rwClassName="text-slate-500 dark:text-slate-400 font-body text-base sm:text-lg font-normal"
-            />
-          </h2>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-4">
+            <h2 className="font-display text-xl sm:text-2xl">
+              <BilingualText
+                en={t.communitySubmissions.en}
+                rw={t.communitySubmissions.rw}
+                rwClassName="text-slate-500 dark:text-slate-400 font-body text-base sm:text-lg font-normal"
+              />
+            </h2>
+
+            {!isLoading && suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {FILTER_OPTIONS.map((option) => {
+                  const active = submissionFilter === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setSubmissionFilter(option.value)}
+                      className={cn(
+                        'rounded-full border px-3 py-1.5 text-xs font-medium transition-all touch-manipulation active:scale-[0.97]',
+                        active
+                          ? 'border-[var(--accent-400)] bg-[var(--accent-400)] text-white'
+                          : 'border-[var(--border)] bg-[var(--card)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent-400)]/50',
+                      )}
+                    >
+                      <BilingualText
+                        en={option.label.en}
+                        rw={option.label.rw}
+                        rwClassName={cn('font-normal', active ? 'text-white/85' : 'text-slate-500')}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {isLoading ? (
             <SubmissionSkeleton />
@@ -372,11 +444,15 @@ export default function SuggestPage() {
               <Lightbulb className="h-8 w-8 mx-auto mb-3 text-slate-300" />
               <BilingualText en={t.empty.en} rw={t.empty.rw} />
             </div>
+          ) : filteredSuggestions.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-8 text-center text-sm text-slate-500">
+              <BilingualText en={t.emptyFilter.en} rw={t.emptyFilter.rw} />
+            </div>
           ) : (
             <>
               <div className="space-y-3 sm:hidden">
-                {suggestions.map((item) => (
-                  <SuggestionCard key={item.id} item={item} />
+                {filteredSuggestions.map((item, index) => (
+                  <SuggestionCard key={item.id} item={item} index={index + 1} />
                 ))}
               </div>
 
@@ -385,6 +461,13 @@ export default function SuggestPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-[var(--border)] bg-slate-50/80 dark:bg-slate-900/40">
+                        <th className="px-4 py-3 text-left font-medium text-slate-600 dark:text-slate-300 w-12">
+                          <BilingualText
+                            en={t.table.number.en}
+                            rw={t.table.number.rw}
+                            rwClassName="font-normal text-slate-500"
+                          />
+                        </th>
                         <th className="px-4 py-3 text-left font-medium text-slate-600 dark:text-slate-300 w-36">
                           <BilingualText
                             en={t.table.type.en}
@@ -409,11 +492,12 @@ export default function SuggestPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {suggestions.map((item) => (
+                      {filteredSuggestions.map((item, index) => (
                         <tr
                           key={item.id}
                           className="border-b border-[var(--border)] last:border-0 align-top"
                         >
+                          <td className="px-4 py-3 text-slate-500 font-medium tabular-nums">{index + 1}</td>
                           <td className="px-4 py-3">
                             <TypeBadge type={item.type} />
                           </td>
