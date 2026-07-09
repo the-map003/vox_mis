@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { generateMemberNumber } from '../utils/memberNumber.js';
@@ -175,6 +176,33 @@ export class MembersService {
       });
 
       return { user, member };
+    });
+  }
+
+  async quickCreate(input: {
+    firstName: string;
+    lastName: string;
+    voicePart?: string | null;
+    phone?: string | null;
+  }) {
+    const memberNumber = await generateMemberNumber();
+    const tempPassword = crypto.randomBytes(12).toString('hex');
+    const accountEmail = `quick-${memberNumber.toLowerCase()}@pending.voxamoris.local`;
+
+    const member: Record<string, unknown> = {
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      status: 'ACTIVE',
+      notes: 'Quick-added during attendance. Complete profile pending.',
+    };
+    if (input.voicePart) member.voicePart = input.voicePart;
+    if (input.phone?.trim()) member.phone = input.phone.trim();
+
+    return this.create({
+      member,
+      accountEmail,
+      role: 'MEMBER' as SystemRole,
+      tempPassword,
     });
   }
 

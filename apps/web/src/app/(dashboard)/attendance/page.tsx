@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Users, CheckCircle2, XCircle, BarChart3, ClipboardList,
-  Save, Percent,
+  Save, Percent, UserPlus,
 } from 'lucide-react';
 import { listEvents, getEventAttendance, saveEventAttendance, getAttendanceReport } from '@/services/events.service';
 import type { AttendanceSheetMember } from '@/services/events.service';
+import { quickAddMemberAtEvent } from '@/services/attendance.service';
+import type { QuickAddMemberInput } from '@/components/attendance/QuickAddMemberModal';
+import { QuickAddMemberModal } from '@/components/attendance/QuickAddMemberModal';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -41,6 +44,7 @@ export default function AttendancePage() {
   const [selectedEventId, setSelectedEventId] = useState('');
   const [attendanceState, setAttendanceState] = useState<Record<string, AttendanceRecord>>({});
   const [dirty, setDirty] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
 
   // Report filters
   const [reportType, setReportType] = useState('');
@@ -83,6 +87,24 @@ export default function AttendancePage() {
       queryClient.invalidateQueries({ queryKey: ['event-attendance', selectedEventId] });
     },
     onError: () => toast.error('Failed to save attendance'),
+  });
+
+  const quickAddMut = useMutation({
+    mutationFn: (input: QuickAddMemberInput) =>
+      quickAddMemberAtEvent(selectedEventId, input),
+    onSuccess: (res) => {
+      const member = res.data?.member;
+      if (!member) return;
+      toast.success(`${member.firstName} ${member.lastName} added to attendance`);
+      setShowQuickAdd(false);
+      queryClient.invalidateQueries({ queryKey: ['event-attendance', selectedEventId] });
+      setAttendanceState((prev) => ({
+        ...prev,
+        [member.id]: { present: res.data?.present ?? true, notes: '' },
+      }));
+      setDirty(true);
+    },
+    onError: () => toast.error('Failed to add member'),
   });
 
   const recentEvents = eventsData?.data ?? [];
@@ -228,6 +250,16 @@ export default function AttendancePage() {
                 </option>
               ))}
             </select>
+            {selectedEventId && (
+              <button
+                type="button"
+                onClick={() => setShowQuickAdd(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <UserPlus className="h-4 w-4" />
+                Quick Add Member
+              </button>
+            )}
           </div>
 
           {!selectedEventId ? (
@@ -241,7 +273,17 @@ export default function AttendancePage() {
           ) : sheet.length === 0 ? (
             <EmptyState
               title="No members found"
-              description="There are no active members to record attendance for."
+              description="There are no active members to record attendance for. You can quickly register someone who showed up."
+              action={
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAdd(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-400)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-300)]"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Quick Add Member
+                </button>
+              }
             />
           ) : (
             <>
@@ -266,6 +308,14 @@ export default function AttendancePage() {
                   className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
                 >
                   Mark All Absent
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAdd(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Quick Add Member
                 </button>
                 {dirty && (
                   <button
@@ -497,6 +547,13 @@ export default function AttendancePage() {
           )}
         </>
       )}
+
+      <QuickAddMemberModal
+        open={showQuickAdd && !!selectedEventId}
+        submitting={quickAddMut.isPending}
+        onClose={() => setShowQuickAdd(false)}
+        onSubmit={(input) => quickAddMut.mutate(input)}
+      />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const voicePartEnum = z.enum(['SOPRANO', 'MEZZO_SOPRANO', 'ALTO', 'TENOR', 'BARITONE', 'BASS']);
+
 export const eventAttendanceSchema = z.object({
   body: z.object({}).passthrough(),
   query: z.object({}).passthrough(),
@@ -17,6 +19,18 @@ export const saveAttendanceSchema = z.object({
         notes: z.string().max(500).optional(),
       }),
     ),
+  }),
+});
+
+export const quickAddMemberSchema = z.object({
+  query: z.object({}).passthrough(),
+  params: z.object({ eventId: z.string().min(1) }),
+  body: z.object({
+    firstName: z.string().min(1),
+    lastName: z.string().min(1),
+    voicePart: voicePartEnum.optional(),
+    phone: z.string().max(30).optional(),
+    present: z.boolean().optional(),
   }),
 });
 

@@ -72,3 +72,31 @@ export async function declareEventAvailability(
   const { data } = await api.post<ApiResponse<unknown>>(`/attendance/event/${eventId}/availability`, body);
   return data;
 }
+
+export type QuickAddMemberResult = {
+  member: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    memberNumber: string;
+    voicePart: string | null;
+  };
+  present: boolean;
+};
+
+export async function quickAddMemberAtEvent(
+  eventId: string,
+  body: {
+    firstName: string;
+    lastName: string;
+    voicePart?: string;
+    phone?: string;
+    present?: boolean;
+  },
+) {
+  const { data } = await api.post<ApiResponse<QuickAddMemberResult>>(
+    `/attendance/event/${eventId}/quick-member`,
+    body,
+  );
+  return data;
+}

@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { MembersService } from './members.service.js';
 
 export class AttendanceService {
   async getByEvent(eventId: string) {
@@ -70,6 +71,50 @@ export class AttendanceService {
         });
       }),
     );
+  }
+
+  async quickAddMember(
+    eventId: string,
+    input: {
+      firstName: string;
+      lastName: string;
+      voicePart?: string | null;
+      phone?: string | null;
+      present?: boolean;
+    },
+  ) {
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) return null;
+
+    const membersService = new MembersService();
+    const { member } = await membersService.quickCreate(input);
+    const present = input.present ?? true;
+
+    await prisma.attendance.upsert({
+      where: { memberId_eventId: { memberId: member.id, eventId } },
+      create: {
+        memberId: member.id,
+        eventId,
+        present,
+        checkedAt: new Date(),
+      },
+      update: {
+        present,
+        checkedAt: new Date(),
+        ...(present ? { notes: null } : {}),
+      },
+    });
+
+    return {
+      member: {
+        id: member.id,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        memberNumber: member.memberNumber,
+        voicePart: member.voicePart,
+      },
+      present,
+    };
   }
 
   async qrScan(qrToken: string, eventId: string) {

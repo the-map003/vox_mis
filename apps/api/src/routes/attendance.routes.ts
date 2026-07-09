@@ -10,6 +10,7 @@ import {
   memberAttendanceSchema,
   myEventAvailabilitySchema,
   qrScanSchema,
+  quickAddMemberSchema,
   saveAttendanceSchema,
 } from '../schemas/attendance.schemas.js';
 
@@ -45,6 +46,13 @@ attendanceRoutes.post(
   requireRole(SystemRole.SUPER_ADMIN, SystemRole.CHOIR_PRESIDENT, SystemRole.SECRETARY, SystemRole.CHOIR_TRAINER, SystemRole.DEPARTMENT_LEADER),
   validate(saveAttendanceSchema),
   (req, res) => controller.saveForEvent(req, res),
+);
+
+attendanceRoutes.post(
+  '/event/:eventId/quick-member',
+  requireRole(SystemRole.SUPER_ADMIN, SystemRole.CHOIR_PRESIDENT, SystemRole.SECRETARY, SystemRole.CHOIR_TRAINER, SystemRole.DEPARTMENT_LEADER),
+  validate(quickAddMemberSchema),
+  (req, res) => controller.quickAddMember(req, res),
 );
 
 attendanceRoutes.post(

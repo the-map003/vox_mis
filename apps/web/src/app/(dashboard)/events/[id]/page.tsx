@@ -5,7 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, CalendarDays, MapPin, Clock, Users,
-  CheckCircle2, XCircle, Pencil, Save, FileSpreadsheet,
+  CheckCircle2, XCircle, Pencil, Save, FileSpreadsheet, UserPlus,
 } from 'lucide-react';
 import {
   getEvent,
@@ -13,7 +13,10 @@ import {
   saveEventAttendance,
   updateEvent,
 } from '@/services/events.service';
+import { quickAddMemberAtEvent } from '@/services/attendance.service';
 import { EventFormModal, eventToFormValues } from '@/components/events/EventFormModal';
+import type { QuickAddMemberInput } from '@/components/attendance/QuickAddMemberModal';
+import { QuickAddMemberModal } from '@/components/attendance/QuickAddMemberModal';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { TableSkeleton, Skeleton } from '@/components/shared/LoadingSkeleton';
 import { formatDateTime } from '@/lib/formatters';
@@ -44,6 +47,7 @@ export default function EventDetailPage() {
   const [editingEvent, setEditingEvent] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [attendanceState, setAttendanceState] = useState<Record<string, AttendanceRecord>>({});
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
 
   const { data: eventRes, isLoading: eventLoading } = useQuery({
     queryKey: ['event', id],
@@ -80,6 +84,24 @@ export default function EventDetailPage() {
       router.replace(`/events/${id}`);
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update event')),
+  });
+
+  const quickAddMut = useMutation({
+    mutationFn: (input: QuickAddMemberInput) => quickAddMemberAtEvent(id, input),
+    onSuccess: (res) => {
+      const member = res.data?.member;
+      if (!member) return;
+      toast.success(`${member.firstName} ${member.lastName} added to attendance`);
+      setShowQuickAdd(false);
+      setEditingAttendance(true);
+      queryClient.invalidateQueries({ queryKey: ['event', id] });
+      queryClient.invalidateQueries({ queryKey: ['event-attendance', id] });
+      setAttendanceState((prev) => ({
+        ...prev,
+        [member.id]: { present: res.data?.present ?? true, notes: '' },
+      }));
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to add member')),
   });
 
   const event = eventRes?.data;
@@ -275,15 +297,31 @@ export default function EventDetailPage() {
             <h2 className="font-semibold">Attendance Sheet</h2>
             {canManageAttendance && (
               !editingAttendance ? (
-                <button
-                  type="button"
-                  onClick={startEditingAttendance}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
-                >
-                  <Pencil className="h-3.5 w-3.5" /> Edit Attendance
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickAdd(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> Quick Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startEditingAttendance}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Attendance
+                  </button>
+                </div>
               ) : (
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickAdd(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/5"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> Quick Add
+                  </button>
                   <button
                     type="button"
                     onClick={() => setEditingAttendance(false)}
@@ -418,6 +456,13 @@ export default function EventDetailPage() {
           onSubmit={(body) => updateMut.mutate(body)}
         />
       )}
+
+      <QuickAddMemberModal
+        open={showQuickAdd}
+        submitting={quickAddMut.isPending}
+        onClose={() => setShowQuickAdd(false)}
+        onSubmit={(input) => quickAddMut.mutate(input)}
+      />
     </div>
   );
 }

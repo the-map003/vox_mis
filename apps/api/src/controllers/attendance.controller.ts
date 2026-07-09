@@ -27,6 +27,21 @@ export class AttendanceController {
     return res.json(ok(result, 'Attendance saved'));
   }
 
+  async quickAddMember(req: Request, res: Response) {
+    const eventId = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
+    if (!eventId) return res.status(400).json({ success: false, data: null, message: 'Missing eventId' });
+    const body = req.body as {
+      firstName: string;
+      lastName: string;
+      voicePart?: string;
+      phone?: string;
+      present?: boolean;
+    };
+    const result = await service.quickAddMember(eventId, body);
+    if (!result) return res.status(404).json({ success: false, data: null, message: 'Event not found' });
+    return res.status(201).json(ok(result, 'Member added and attendance recorded'));
+  }
+
   async qrScan(req: Request, res: Response) {
     const { qrToken, eventId } = req.body as { qrToken: string; eventId: string };
     const result = await service.qrScan(qrToken, eventId);
