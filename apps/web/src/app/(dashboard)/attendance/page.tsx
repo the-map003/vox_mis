@@ -25,7 +25,8 @@ function memberRecord(
   state: Record<string, AttendanceRecord>,
   dirty: boolean,
 ): AttendanceRecord {
-  if (dirty && state[m.id]) return state[m.id];
+  const stored = state[m.id];
+  if (dirty && stored) return stored;
   return {
     present: m.present ?? false,
     notes: m.notes ?? m.availabilityNote ?? '',
