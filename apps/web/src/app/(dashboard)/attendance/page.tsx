@@ -18,13 +18,27 @@ import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
+type AttendanceRecord = { present: boolean; notes: string };
+
+function memberRecord(
+  m: AttendanceSheetMember,
+  state: Record<string, AttendanceRecord>,
+  dirty: boolean,
+): AttendanceRecord {
+  if (dirty && state[m.id]) return state[m.id];
+  return {
+    present: m.present ?? false,
+    notes: m.notes ?? m.availabilityNote ?? '',
+  };
+}
+
 export default function AttendancePage() {
   const queryClient = useQueryClient();
   const userRole = useAuthStore((s) => s.user?.role);
   const canManageAttendance = hasRole(userRole, ATTENDANCE_MANAGE_ROLES);
   const [tab, setTab] = useState<'take' | 'reports'>('take');
   const [selectedEventId, setSelectedEventId] = useState('');
-  const [attendanceState, setAttendanceState] = useState<Record<string, boolean>>({});
+  const [attendanceState, setAttendanceState] = useState<Record<string, AttendanceRecord>>({});
   const [dirty, setDirty] = useState(false);
 
   // Report filters
@@ -55,10 +69,15 @@ export default function AttendancePage() {
 
   const saveMut = useMutation({
     mutationFn: () => {
-      const records = Object.entries(attendanceState).map(([memberId, present]) => ({
+      const records = Object.entries(attendanceState).map(([memberId, record]) => ({
         memberId,
-        present,
+        present: record.present,
+        notes: record.present ? undefined : record.notes.trim(),
       }));
+      const missingReason = records.some((r) => !r.present && !r.notes);
+      if (missingReason) {
+        throw new Error('REASON_REQUIRED');
+      }
       return saveEventAttendance(selectedEventId, records);
     },
     onSuccess: () => {
@@ -66,7 +85,13 @@ export default function AttendancePage() {
       setDirty(false);
       queryClient.invalidateQueries({ queryKey: ['event-attendance', selectedEventId] });
     },
-    onError: () => toast.error('Failed to save attendance'),
+    onError: (err) => {
+      if (err instanceof Error && err.message === 'REASON_REQUIRED') {
+        toast.error('Please provide a reason for each absent member');
+        return;
+      }
+      toast.error('Failed to save attendance');
+    },
   });
 
   const recentEvents = eventsData?.data ?? [];
@@ -87,9 +112,12 @@ export default function AttendancePage() {
   }
 
   function initializeSheet() {
-    const initial: Record<string, boolean> = {};
+    const initial: Record<string, AttendanceRecord> = {};
     for (const m of sheet) {
-      initial[m.id] = m.present ?? false;
+      initial[m.id] = {
+        present: m.present ?? false,
+        notes: m.notes ?? m.availabilityNote ?? '',
+      };
     }
     setAttendanceState(initial);
     setDirty(true);
@@ -98,21 +126,50 @@ export default function AttendancePage() {
   function toggleMember(memberId: string) {
     if (!dirty) initializeSheet();
     setAttendanceState((prev) => {
-      const current = prev[memberId] ?? sheet.find((m) => m.id === memberId)?.present ?? false;
-      return { ...prev, [memberId]: !current };
+      const member = sheet.find((m) => m.id === memberId);
+      const current = prev[memberId] ?? {
+        present: member?.present ?? false,
+        notes: member?.notes ?? member?.availabilityNote ?? '',
+      };
+      const present = !current.present;
+      return {
+        ...prev,
+        [memberId]: {
+          present,
+          notes: present ? '' : current.notes || member?.availabilityNote || '',
+        },
+      };
+    });
+    setDirty(true);
+  }
+
+  function updateAbsenceReason(memberId: string, notes: string) {
+    if (!dirty) initializeSheet();
+    setAttendanceState((prev) => {
+      const member = sheet.find((m) => m.id === memberId);
+      const current = prev[memberId] ?? {
+        present: member?.present ?? false,
+        notes: member?.notes ?? member?.availabilityNote ?? '',
+      };
+      return { ...prev, [memberId]: { ...current, present: false, notes } };
     });
     setDirty(true);
   }
 
   function toggleAll(present: boolean) {
-    const state: Record<string, boolean> = {};
-    for (const m of sheet) state[m.id] = present;
+    const state: Record<string, AttendanceRecord> = {};
+    for (const m of sheet) {
+      state[m.id] = {
+        present,
+        notes: present ? '' : (m.notes ?? m.availabilityNote ?? ''),
+      };
+    }
     setAttendanceState(state);
     setDirty(true);
   }
 
   const presentCount = dirty
-    ? Object.values(attendanceState).filter(Boolean).length
+    ? Object.values(attendanceState).filter((r) => r.present).length
     : sheet.filter((m) => m.present === true).length;
   const totalCount = sheet.length;
   const absentCount = totalCount - presentCount;
@@ -240,11 +297,14 @@ export default function AttendancePage() {
                         <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">Member</th>
                         <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider hidden sm:table-cell">Voice Part</th>
                         <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider w-32">Present</th>
+                        <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider min-w-[200px]">Absence Reason</th>
                       </tr>
                     </thead>
                     <tbody>
                       {sortedSheet.map((m) => {
-                        const isPresent = dirty ? (attendanceState[m.id] ?? m.present ?? false) : (m.present ?? false);
+                        const record = memberRecord(m, attendanceState, dirty);
+                        const isPresent = record.present;
+                        const isEditing = dirty;
                         return (
                           <tr key={m.id} className="border-b border-[var(--border)] last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[.02] transition-colors">
                             <td className="py-3 px-4">
@@ -263,6 +323,26 @@ export default function AttendancePage() {
                                   className="h-4 w-4 rounded border-slate-300 text-[var(--accent-400)] focus:ring-[var(--accent-400)]"
                                 />
                               </label>
+                            </td>
+                            <td className="py-3 px-4">
+                              {!isPresent && isEditing ? (
+                                <textarea
+                                  value={record.notes}
+                                  onChange={(e) => updateAbsenceReason(m.id, e.target.value)}
+                                  rows={2}
+                                  maxLength={500}
+                                  placeholder="Reason for absence (required)"
+                                  className="w-full rounded-lg border border-[var(--border)] bg-transparent px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-400)]/40"
+                                />
+                              ) : !isPresent && m.checkedAt != null && record.notes ? (
+                                <span className="text-xs text-slate-600 dark:text-slate-400">{record.notes}</span>
+                              ) : !isPresent && m.availabilityNote && !m.checkedAt ? (
+                                <span className="text-xs text-slate-400 italic" title="Declared before event">
+                                  {m.availabilityNote}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-400">—</span>
+                              )}
                             </td>
                           </tr>
                         );

@@ -19,7 +19,9 @@ export class AttendanceController {
   async saveForEvent(req: Request, res: Response) {
     const eventId = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
     if (!eventId) return res.status(400).json({ success: false, data: null, message: 'Missing eventId' });
-    const { records } = req.body as { records: { memberId: string; present: boolean }[] };
+    const { records } = req.body as {
+      records: { memberId: string; present: boolean; notes?: string }[];
+    };
     const result = await service.saveForEvent(eventId, records);
     if (!result) return res.status(404).json({ success: false, data: null, message: 'Event not found' });
     return res.json(ok(result, 'Attendance saved'));

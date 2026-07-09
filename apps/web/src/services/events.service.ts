@@ -122,7 +122,10 @@ export async function getEventAttendance(eventId: string) {
   return data;
 }
 
-export async function saveEventAttendance(eventId: string, records: { memberId: string; present: boolean }[]) {
+export async function saveEventAttendance(
+  eventId: string,
+  records: { memberId: string; present: boolean; notes?: string }[],
+) {
   const { data } = await api.post<ApiResponse<unknown>>(`/attendance/event/${eventId}`, { records });
   return data;
 }

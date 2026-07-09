@@ -26,6 +26,8 @@ import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
+type AttendanceRecord = { present: boolean; notes: string };
+
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -41,7 +43,7 @@ export default function EventDetailPage() {
   const [editingAttendance, setEditingAttendance] = useState(false);
   const [editingEvent, setEditingEvent] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [attendanceState, setAttendanceState] = useState<Record<string, boolean>>({});
+  const [attendanceState, setAttendanceState] = useState<Record<string, AttendanceRecord>>({});
 
   const { data: eventRes, isLoading: eventLoading } = useQuery({
     queryKey: ['event', id],
@@ -56,7 +58,7 @@ export default function EventDetailPage() {
   });
 
   const saveMut = useMutation({
-    mutationFn: (records: { memberId: string; present: boolean }[]) =>
+    mutationFn: (records: { memberId: string; present: boolean; notes?: string }[]) =>
       saveEventAttendance(id, records),
     onSuccess: () => {
       toast.success('Attendance saved');
@@ -90,23 +92,57 @@ export default function EventDetailPage() {
   }, [searchParams, canLeadEvent, event]);
 
   function startEditingAttendance() {
-    const initial: Record<string, boolean> = {};
+    const initial: Record<string, AttendanceRecord> = {};
     for (const m of sheet) {
-      initial[m.id] = m.checkedAt != null ? (m.present ?? false) : false;
+      initial[m.id] = {
+        present: m.checkedAt != null ? (m.present ?? false) : false,
+        notes: m.notes ?? m.availabilityNote ?? '',
+      };
     }
     setAttendanceState(initial);
     setEditingAttendance(true);
   }
 
   function toggleMember(memberId: string) {
-    setAttendanceState((prev) => ({ ...prev, [memberId]: !prev[memberId] }));
+    setAttendanceState((prev) => {
+      const member = sheet.find((m) => m.id === memberId);
+      const current = prev[memberId] ?? {
+        present: member?.checkedAt != null ? (member.present ?? false) : false,
+        notes: member?.notes ?? member?.availabilityNote ?? '',
+      };
+      const present = !current.present;
+      return {
+        ...prev,
+        [memberId]: {
+          present,
+          notes: present ? '' : current.notes || member?.availabilityNote || '',
+        },
+      };
+    });
+  }
+
+  function updateAbsenceReason(memberId: string, notes: string) {
+    setAttendanceState((prev) => {
+      const member = sheet.find((m) => m.id === memberId);
+      const current = prev[memberId] ?? {
+        present: false,
+        notes: member?.notes ?? member?.availabilityNote ?? '',
+      };
+      return { ...prev, [memberId]: { ...current, present: false, notes } };
+    });
   }
 
   function handleSaveAttendance() {
-    const records = Object.entries(attendanceState).map(([memberId, present]) => ({
+    const records = Object.entries(attendanceState).map(([memberId, record]) => ({
       memberId,
-      present,
+      present: record.present,
+      notes: record.present ? undefined : record.notes.trim(),
     }));
+    const missingReason = records.some((r) => !r.present && !r.notes);
+    if (missingReason) {
+      toast.error('Please provide a reason for each absent member');
+      return;
+    }
     saveMut.mutate(records);
   }
 
@@ -286,12 +322,22 @@ export default function EventDetailPage() {
                     <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">Member</th>
                     <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider hidden sm:table-cell">Voice Part</th>
                     <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider hidden md:table-cell">Declared</th>
-                    <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider">At event</th>
+                    <th className="text-center py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider w-28">At event</th>
+                    <th className="text-left py-3 px-4 font-medium text-slate-500 text-xs uppercase tracking-wider min-w-[200px]">Absence Reason</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortedSheet.map((m) => {
-                    const isPresent = editingAttendance ? attendanceState[m.id] ?? false : m.present;
+                    const record = editingAttendance
+                      ? (attendanceState[m.id] ?? {
+                          present: m.checkedAt != null ? (m.present ?? false) : false,
+                          notes: m.notes ?? m.availabilityNote ?? '',
+                        })
+                      : {
+                          present: m.present ?? false,
+                          notes: m.notes ?? m.availabilityNote ?? '',
+                        };
+                    const isPresent = editingAttendance ? record.present : m.present;
                     const officialStatus = m.checkedAt != null ? isPresent : null;
                     return (
                       <tr key={m.id} className="border-b border-[var(--border)] last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[.02] transition-colors">
@@ -322,14 +368,30 @@ export default function EventDetailPage() {
                             <label className="inline-flex items-center gap-2 cursor-pointer">
                               <input
                                 type="checkbox"
-                                checked={attendanceState[m.id] ?? false}
+                                checked={record.present}
                                 onChange={() => toggleMember(m.id)}
                                 className="h-4 w-4 rounded border-slate-300 text-[var(--accent-400)] focus:ring-[var(--accent-400)]"
                               />
-                              <span className="text-xs">{attendanceState[m.id] ? 'Present' : 'Absent'}</span>
+                              <span className="text-xs">{record.present ? 'Present' : 'Absent'}</span>
                             </label>
                           ) : (
                             <AttendanceDot present={officialStatus} pendingLabel={m.willAttend === true ? 'Awaiting check-in' : undefined} />
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          {editingAttendance && canManageAttendance && !record.present ? (
+                            <textarea
+                              value={record.notes}
+                              onChange={(e) => updateAbsenceReason(m.id, e.target.value)}
+                              rows={2}
+                              maxLength={500}
+                              placeholder="Reason for absence (required)"
+                              className="w-full rounded-lg border border-[var(--border)] bg-transparent px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-400)]/40"
+                            />
+                          ) : officialStatus === false && record.notes ? (
+                            <span className="text-xs text-slate-600 dark:text-slate-400">{record.notes}</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
                           )}
                         </td>
                       </tr>

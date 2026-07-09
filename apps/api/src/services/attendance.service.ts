@@ -43,26 +43,32 @@ export class AttendanceService {
     return { event, sheet };
   }
 
-  async saveForEvent(eventId: string, records: { memberId: string; present: boolean }[]) {
+  async saveForEvent(
+    eventId: string,
+    records: { memberId: string; present: boolean; notes?: string }[],
+  ) {
     const event = await prisma.event.findUnique({ where: { id: eventId } });
     if (!event) return null;
 
     return prisma.$transaction(
-      records.map((record) =>
-        prisma.attendance.upsert({
+      records.map((record) => {
+        const notes = record.present ? null : (record.notes?.trim() || null);
+        return prisma.attendance.upsert({
           where: { memberId_eventId: { memberId: record.memberId, eventId } },
           create: {
             memberId: record.memberId,
             eventId,
             present: record.present,
             checkedAt: new Date(),
+            notes,
           },
           update: {
             present: record.present,
             checkedAt: new Date(),
+            notes,
           },
-        }),
-      ),
+        });
+      }),
     );
   }
 

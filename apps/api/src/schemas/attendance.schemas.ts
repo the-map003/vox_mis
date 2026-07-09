@@ -10,12 +10,19 @@ export const saveAttendanceSchema = z.object({
   query: z.object({}).passthrough(),
   params: z.object({ eventId: z.string().min(1) }),
   body: z.object({
-    records: z.array(
-      z.object({
-        memberId: z.string().min(1),
-        present: z.boolean(),
-      }),
-    ),
+    records: z
+      .array(
+        z.object({
+          memberId: z.string().min(1),
+          present: z.boolean(),
+          notes: z.string().max(500).optional(),
+        }),
+      )
+      .refine(
+        (records) =>
+          records.every((r) => r.present || (r.notes?.trim().length ?? 0) > 0),
+        { message: 'A reason is required for each absent member' },
+      ),
   }),
 });
 
