@@ -136,13 +136,8 @@ export default function EventDetailPage() {
     const records = Object.entries(attendanceState).map(([memberId, record]) => ({
       memberId,
       present: record.present,
-      notes: record.present ? undefined : record.notes.trim(),
+      notes: record.present ? undefined : record.notes.trim() || undefined,
     }));
-    const missingReason = records.some((r) => !r.present && !r.notes);
-    if (missingReason) {
-      toast.error('Please provide a reason for each absent member');
-      return;
-    }
     saveMut.mutate(records);
   }
 
@@ -385,11 +380,13 @@ export default function EventDetailPage() {
                               onChange={(e) => updateAbsenceReason(m.id, e.target.value)}
                               rows={2}
                               maxLength={500}
-                              placeholder="Reason for absence (required)"
+                              placeholder="Reason for absence (optional)"
                               className="w-full rounded-lg border border-[var(--border)] bg-transparent px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-400)]/40"
                             />
-                          ) : officialStatus === false && record.notes ? (
-                            <span className="text-xs text-slate-600 dark:text-slate-400">{record.notes}</span>
+                          ) : officialStatus === false ? (
+                            <span className="text-xs text-slate-600 dark:text-slate-400">
+                              {record.notes.trim() || 'None'}
+                            </span>
                           ) : (
                             <span className="text-xs text-slate-400">—</span>
                           )}

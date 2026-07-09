@@ -63,7 +63,10 @@ export function exportEventToExcel(event: EventDetail, sheet: AttendanceSheetMem
     'Voice part': voiceLabel(m.voicePart),
     Status: attendanceStatus(m.present),
     'Checked at': m.checkedAt ? formatDateTime(m.checkedAt) : '—',
-    Notes: m.notes ?? '',
+    Notes:
+      m.present === false && m.checkedAt
+        ? (m.notes?.trim() || 'None')
+        : (m.notes ?? ''),
   }));
 
   const attendanceSheet = XLSX.utils.json_to_sheet(attendanceRows);

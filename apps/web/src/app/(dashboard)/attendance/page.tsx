@@ -73,12 +73,8 @@ export default function AttendancePage() {
       const records = Object.entries(attendanceState).map(([memberId, record]) => ({
         memberId,
         present: record.present,
-        notes: record.present ? undefined : record.notes.trim(),
+        notes: record.present ? undefined : record.notes.trim() || undefined,
       }));
-      const missingReason = records.some((r) => !r.present && !r.notes);
-      if (missingReason) {
-        throw new Error('REASON_REQUIRED');
-      }
       return saveEventAttendance(selectedEventId, records);
     },
     onSuccess: () => {
@@ -86,13 +82,7 @@ export default function AttendancePage() {
       setDirty(false);
       queryClient.invalidateQueries({ queryKey: ['event-attendance', selectedEventId] });
     },
-    onError: (err) => {
-      if (err instanceof Error && err.message === 'REASON_REQUIRED') {
-        toast.error('Please provide a reason for each absent member');
-        return;
-      }
-      toast.error('Failed to save attendance');
-    },
+    onError: () => toast.error('Failed to save attendance'),
   });
 
   const recentEvents = eventsData?.data ?? [];
@@ -332,11 +322,13 @@ export default function AttendancePage() {
                                   onChange={(e) => updateAbsenceReason(m.id, e.target.value)}
                                   rows={2}
                                   maxLength={500}
-                                  placeholder="Reason for absence (required)"
+                                  placeholder="Reason for absence (optional)"
                                   className="w-full rounded-lg border border-[var(--border)] bg-transparent px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-400)]/40"
                                 />
-                              ) : !isPresent && m.checkedAt != null && record.notes ? (
-                                <span className="text-xs text-slate-600 dark:text-slate-400">{record.notes}</span>
+                              ) : !isPresent && m.checkedAt != null ? (
+                                <span className="text-xs text-slate-600 dark:text-slate-400">
+                                  {record.notes.trim() || 'None'}
+                                </span>
                               ) : !isPresent && m.availabilityNote && !m.checkedAt ? (
                                 <span className="text-xs text-slate-400 italic" title="Declared before event">
                                   {m.availabilityNote}
