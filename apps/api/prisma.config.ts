@@ -7,7 +7,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-dotenv.config({ path: path.resolve(__dirname, '.env') });
+// apps/api/.env wins (e.g. Supabase URLs for deploy/migrate)
+dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
 function datasourceUrl() {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
@@ -27,13 +28,16 @@ function datasourceUrl() {
 
 process.env.DATABASE_URL = datasourceUrl();
 
+// Prefer DIRECT_URL for Prisma CLI (migrate/introspect) when using Supabase pooler.
+const cliUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
   },
   datasource: {
-    url: process.env.DATABASE_URL,
+    url: cliUrl,
   },
 });
 

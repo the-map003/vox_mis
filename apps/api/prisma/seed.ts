@@ -44,18 +44,20 @@ function addMonths(d: Date, months: number) {
 async function main() {
   faker.seed(42);
 
-  await prisma.$transaction([
-    prisma.auditLog.deleteMany(),
-    prisma.notification.deleteMany(),
-    prisma.document.deleteMany(),
-    prisma.attendance.deleteMany(),
-    prisma.event.deleteMany(),
-    prisma.transaction.deleteMany(),
-    prisma.budgetLine.deleteMany(),
-    prisma.budget.deleteMany(),
-    prisma.contribution.deleteMany(),
-    prisma.member.deleteMany(),
-  ]);
+  // Delete in FK-safe order (one query at a time — array form starts all at once).
+  await prisma.auditLog.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.document.deleteMany();
+  await prisma.attendance.deleteMany();
+  await prisma.event.deleteMany();
+  await prisma.transaction.deleteMany();
+  await prisma.budgetLine.deleteMany();
+  await prisma.budget.deleteMany();
+  await prisma.contribution.deleteMany();
+  await prisma.member.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.department.deleteMany();
+  await prisma.contributionType.deleteMany();
 
   await prisma.organizationSettings.upsert({
     where: { id: 'singleton' },
